@@ -210,3 +210,10 @@ image index instead of reading image 0 after present. The existing demand-driven
 readback wait remains; no preview readback occurs without an HTTP request. Linux
 integration was repeated with Khronos validation enabled: passed with no reported
 Vulkan validation errors. New pure control tests are included in Linux/Windows CI.
+
+Android signature-protected Binder moderation now provides a versioned capability
+query, bounded status snapshot and render-thread command queue using the shared
+selection policy. Old Surface/owner transaction IDs remain intact. Physical Pi
+Binder control validation passed; see ANDROID_CONTROL.md. This does not expose
+camera, preview or physical display controls through Binder; capabilities reject
+those explicitly, rather than returning success for no effect.
