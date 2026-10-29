@@ -86,7 +86,7 @@ The Linux virtual camera is the mirror of the Windows one: it creates
 `/dev/videoN` through v4l2loopback, owns a framelink ring, and any application
 renders into the buffers.
 
-**Surveyed on melchior (Ubuntu 24.04.4), 2026-08-10:**
+**Surveyed on <linux-host> (Ubuntu 24.04.4), 2026-08-10:**
 
 - `v4l2loopback` **0.15.3 is already installed** (`/lib/modules/7.0.0-28-generic/
   kernel/v4l2loopback/v4l2loopback.ko.zst`), not currently loaded.
