@@ -421,3 +421,15 @@ if(UNIX AND NOT ANDROID)
  add_test(NAME gpu_output_pixels_4k_rgba COMMAND vkr_gpu_output_pixels 4 large)
  set_tests_properties(gpu_output_pixels_4k_rgba PROPERTIES TIMEOUT 45 SKIP_RETURN_CODE 77)
 endif()
+
+# Android Binder scene-generation contract is shared/header-only; exercise it
+# on desktop CI without claiming native Binder/GPU lifetime qualification.
+add_executable(vkr_android_surface_generations_test test/android_surface_generations.cpp)
+target_include_directories(vkr_android_surface_generations_test PRIVATE renderer common)
+target_link_libraries(vkr_android_surface_generations_test PRIVATE volk)
+add_test(NAME android_surface_generations COMMAND vkr_android_surface_generations_test)
+find_package(Java COMPONENTS Runtime Development QUIET)
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Java_FOUND AND Python3_Interpreter_FOUND)
+    add_test(NAME android_stream_owners COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/android_stream_owners.py)
+endif()
