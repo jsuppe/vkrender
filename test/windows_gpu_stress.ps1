@@ -1,4 +1,4 @@
-param([string]$RendererBuild='C:\Users\jonsu\dev\vkrender-nv12-20261029\build-trace', [string]$FrameLinkBuild='C:\Users\jonsu\dev\framelink-nv12-20261029\build-trace', [int]$Frames=18000)
+param([string]$RendererBuild='<win-home>\dev\vkrender-nv12-20261029\build-trace', [string]$FrameLinkBuild='<win-home>\dev\framelink-nv12-20261029\build-trace', [int]$Frames=18000)
 $ErrorActionPreference='Stop'
 $r=$RendererBuild;$f=$FrameLinkBuild
 $env:PATH="$r\Release;$f\Release;"+$env:GSTREAMER_1_0_ROOT_MSVC_X86_64+'bin;'+$env:PATH
