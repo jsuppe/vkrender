@@ -52,7 +52,7 @@ changes**.
 | Android | ✅ | mediaProjection FGS (wired) | camera also works |
 | Windows | ✅ | getDisplayMedia | prebuilt libwebrtc pulled by the plugin |
 | Web | ✅ | browser getDisplayMedia | no mDNS → manual entry only |
-| Linux | on melchior | getDisplayMedia | |
+| Linux | on <linux-host> | getDisplayMedia | |
 | iOS | needs a Mac | ReplayKit extension (TODO) | camera works; permissions in Info.plist |
 | macOS | needs a Mac | getDisplayMedia | entitlements set |
 
