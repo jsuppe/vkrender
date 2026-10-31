@@ -82,7 +82,7 @@ live at the probe.
 4-presenter run at the default 200 ms jitterbuffer latency: same figures
 (ingress ~3.4 avg) — see "Key findings".
 
-### Linux (melchior, RTX 3090, `vkr_webrtc` → waylandsink → M13 compositor)
+### Linux (<linux-host>, RTX 3090, `vkr_webrtc` → waylandsink → M13 compositor)
 
 4 concurrent presenters:
 
@@ -129,7 +129,7 @@ renderer at full rate.
    Tune per deployment with `VKR_WEBRTC_LATENCY_MS`.
 2. **Decode cost is content-dependent and platform-dependent.** Max-entropy
    video costs ~24 ms/frame on the Windows box's decoder path but ~1 ms on
-   melchior — the only stage that varied by an order of magnitude between
+   <linux-host> — the only stage that varied by an order of magnitude between
    platforms. Both remain under one 30 fps frame period, so no drops
    result; at higher resolutions this is the stage to watch (`stage_ms`).
 3. **No unhealthy drops at target load on any platform.** 12 concurrent
