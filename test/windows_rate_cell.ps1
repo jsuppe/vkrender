@@ -81,23 +81,31 @@ foreach($k in 'render','producer','check'){
 }
 $result.memory_kb_per_min=$slopes
 # Renderer input side: steady-state 5 s windows (skip the first two and the last).
-$win=@(Select-String -Path "$Out\render.err" -Pattern 'service: (\d+) adoptions in 5s \(pool[^)]*\)(?: hop avg ([\d.]+) ms max ([\d.]+) ms)?' -EA 0|ForEach-Object{
- [pscustomobject]@{adoptions=[int]$_.Matches[0].Groups[1].Value;hopMax=if($_.Matches[0].Groups[3].Success){[double]$_.Matches[0].Groups[3].Value}else{$null}}})
+$win=@(Select-String -Path "$Out\render.err" -Pattern 'service: (\d+) adoptions in 5s \(pool[^)]*\)(?: hop avg ([\d.]+) ms max ([\d.]+) ms over \d+)?(?:; input gaps (\d+))?' -EA 0|ForEach-Object{
+ $g=$_.Matches[0].Groups
+ [pscustomobject]@{adoptions=[int]$g[1].Value;hopMax=if($g[3].Success){[double]$g[3].Value}else{$null};gaps=if($g[4].Success){[int]$g[4].Value}else{0}}})
 $steady=if($win.Count -gt 3){$win[2..($win.Count-2)]}else{@()}
 $minAdopt=if($steady){($steady|Measure-Object adoptions -Minimum).Minimum}else{0}
 $hopMax=if($steady|Where-Object hopMax){($steady|Where-Object hopMax|Measure-Object hopMax -Maximum).Maximum}else{$null}
-$result.input=[ordered]@{windows=$steady.Count;min_adoptions_per_5s=$minAdopt;expected_per_5s=$fps*5;hop_max_ms=$hopMax}
+$gaps=if($steady){($steady|Measure-Object gaps -Sum).Sum}else{0}
+# What the producer delivered: adopted plus lost. Below 99% of the target the
+# cell does not load the renderer at the target rate and cannot qualify.
+$delivered=if($steady){[math]::Round((($steady|Measure-Object adoptions -Sum).Sum+$gaps)/(5*$steady.Count),2)}else{0}
+$result.input=[ordered]@{windows=$steady.Count;min_adoptions_per_5s=$minAdopt;expected_per_5s=$fps*5;input_gaps=$gaps;delivered_fps=$delivered;hop_max_ms=$hopMax}
 $result.producer=(Get-Content "$Out\producer.err" -EA 0|Select-String 'producer (sent|FAIL)'|Select-Object -Last 1|%{$_.Line})
 $fail=[Collections.Generic.List[string]]::new()
 if($result.error){$fail.Add($result.error)}
 if($result.check_exit -ne 0){$fail.Add("checker exit $($result.check_exit)")}
 if(!$steady.Count){$fail.Add('no steady-state renderer windows')}
-elseif($minAdopt -lt $fps*5-1){$fail.Add("input drops: min $minAdopt adoptions per 5 s, expected $($fps*5)")}
+elseif($gaps){$fail.Add("input drops: $gaps producer frames never adopted")}
 if($null -ne $hopMax -and $hopMax -gt $budget){$fail.Add("input hop max $hopMax ms over $budget ms")}
-foreach($k in $slopes.Keys){if($null -ne $slopes[$k] -and $slopes[$k] -gt 64){$fail.Add("$k memory +$($slopes[$k]) KB/min")}}
-$result.pass=($fail.Count -eq 0);$result.failures=$fail
+# FrameLink's growth_min_seconds: shorter runs cannot fit a memory slope.
+if($Seconds -ge 600){foreach($k in $slopes.Keys){if($null -ne $slopes[$k] -and $slopes[$k] -gt 64){$fail.Add("$k memory +$($slopes[$k]) KB/min")}}}
+$invalid=($steady.Count -gt 0 -and $delivered -lt 0.99*$fps)
+$result.valid=!$invalid;$result.pass=($fail.Count -eq 0 -and !$invalid);$result.failures=$fail
 $result|ConvertTo-Json -Depth 5|Set-Content "$Out\summary.json"
 $checkOut|ForEach-Object{Write-Output "  $_"}
-Write-Output ("  input: min {0}/{1} adoptions per 5 s over {2} windows, hop max {3} ms; memory KB/min: {4}" -f $minAdopt,($fps*5),$steady.Count,$hopMax,(($slopes.GetEnumerator()|%{"$($_.Key)=$($_.Value)"}) -join ' '))
+Write-Output ("  input: producer delivered {0} fps, {1} input gaps, min {2}/{3} adoptions per 5 s over {4} windows, hop max {5} ms; memory KB/min: {6}" -f $delivered,$gaps,$minAdopt,($fps*5),$steady.Count,$hopMax,(($slopes.GetEnumerator()|%{"$($_.Key)=$($_.Value)"}) -join ' '))
+if($invalid){throw ("INVALID ${Cell} $Format ${OutputMode}: producer delivered $delivered fps, under 99% of $fps"+$(if($fail.Count){'; also '+($fail -join '; ')}else{''}))}
 if($fail.Count){throw ("FAIL ${Cell} $Format ${OutputMode}: "+($fail -join '; '))}
 Write-Output "PASS: $Cell $Format $OutputMode, $Seconds s, summary $Out\summary.json"

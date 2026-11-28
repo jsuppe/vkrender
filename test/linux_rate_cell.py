@@ -129,15 +129,20 @@ def main():
                if r["t"] >= a.warmup + 30 and r.get(f"{k}_private")]
         slopes[k] = slope_kb_per_min(pts)
     result["memory_kb_per_min"] = slopes
-    pattern = re.compile(r"compositor: (\d+) adoptions in 5s \(pool[^)]*\)(?: hop avg ([\d.]+) ms max ([\d.]+) ms)?")
-    windows = [(int(m.group(1)), float(m.group(3)) if m.group(3) else None)
+    pattern = re.compile(r"compositor: (\d+) adoptions in 5s \(pool[^)]*\)"
+                         r"(?: hop avg ([\d.]+) ms max ([\d.]+) ms over \d+)?(?:; input gaps (\d+))?")
+    windows = [(int(m.group(1)), float(m.group(3)) if m.group(3) else None, int(m.group(4) or 0))
                for m in pattern.finditer((out / "render.err").read_text(errors="replace"))]
     steady = windows[2:-1] if len(windows) > 3 else []
-    min_adopt = min((n for n, _ in steady), default=0)
-    hops = [x for _, x in steady if x is not None]
+    min_adopt = min((n for n, _, _ in steady), default=0)
+    gaps = sum(g for _, _, g in steady)
+    hops = [x for _, x, _ in steady if x is not None]
     hop_max = max(hops) if hops else None
+    # What the producer delivered: adopted plus lost. Below 99% of the target the
+    # cell does not load the renderer at the target rate and cannot qualify.
+    delivered_fps = round(sum(n + g for n, _, g in steady) / (5 * len(steady)), 2) if steady else 0
     result["input"] = dict(windows=len(steady), min_adoptions_per_5s=min_adopt, expected_per_5s=fps * 5,
-                           hop_max_ms=hop_max)
+                           input_gaps=gaps, delivered_fps=delivered_fps, hop_max_ms=hop_max)
     perr = (out / "producer.err").read_text(errors="replace").splitlines() if (out / "producer.err").exists() else []
     result["producer"] = next((l for l in reversed(perr) if l.startswith("producer ")), None)
     fail = []
@@ -147,18 +152,25 @@ def main():
         fail.append(f"checker exit {result.get('check_exit')}")
     if not steady:
         fail.append("no steady-state renderer windows")
-    elif min_adopt < fps * 5 - 1:
-        fail.append(f"input drops: min {min_adopt} adoptions per 5 s, expected {fps * 5}")
+    elif gaps:
+        fail.append(f"input drops: {gaps} producer frames never adopted")
     if hop_max is not None and hop_max > budget:
         fail.append(f"input hop max {hop_max} ms over {budget} ms")
-    fail += [f"{k} memory +{v} KB/min" for k, v in slopes.items() if v is not None and v > 64]
-    result["pass"] = not fail
+    if a.seconds >= 600:  # FrameLink's growth_min_seconds: shorter runs cannot fit a slope
+        fail += [f"{k} memory +{v} KB/min" for k, v in slopes.items() if v is not None and v > 64]
+    invalid = steady and delivered_fps < 0.99 * fps
+    result["pass"] = not fail and not invalid
+    result["valid"] = not invalid
     result["failures"] = fail
     (out / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
     for line in check_out:
         print("  " + line)
-    print(f"  input: min {min_adopt}/{fps * 5} adoptions per 5 s over {len(steady)} windows, "
-          f"hop max {hop_max} ms; memory KB/min: {slopes}")
+    print(f"  input: producer delivered {delivered_fps} fps, {gaps} input gaps, min {min_adopt}/{fps * 5} "
+          f"adoptions per 5 s over {len(steady)} windows, hop max {hop_max} ms; memory KB/min: {slopes}")
+    if invalid:
+        print(f"INVALID {a.cell} {a.format} {a.output_mode}: producer delivered {delivered_fps} fps, "
+              f"under 99% of {fps}" + ("; also " + "; ".join(fail) if fail else ""))
+        return 2
     if fail:
         print(f"FAIL {a.cell} {a.format} {a.output_mode}: " + "; ".join(fail))
         return 1
