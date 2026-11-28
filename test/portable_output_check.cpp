@@ -74,8 +74,14 @@ int main(int argc,char** argv){
  const bool timingOnly=gpuMode && std::getenv("VKR_CHECK_SECONDS") && std::getenv("VKR_CHECK_VERIFY_EVERY") && std::string(std::getenv("VKR_CHECK_VERIFY_EVERY"))=="0";
  // FL_VULKAN_IMPORT: the renderer writes these rings through Vulkan; without it NVIDIA
  // Linux allocates a compressed layout that only EGL can import.
- const uint32_t flags=(timingOnly?FL_VULKAN_IMPORT:FL_MAP_CPU)|(gpuMode?FL_GPU_RENDER:0u);
- for(unsigned p=0;p<2;p++)if(flCreateChannelEx((prefix+(p?".nv12":".rgba")).c_str(),w,h,p?FL_FORMAT_NV12:rgbFormat,4,flags,&ch[p])!=FL_OK)return 2;
+ // NVIDIA Linux cannot import an FL_VULKAN_IMPORT NV12 ring for writing, so the
+ // NV12 output stays CPU-mappable (never mapped in timing-only cells).
+ // VKR_CHECK_RING=cpu keeps both outputs CPU-mappable, for comparison.
+ const bool cpuRings=std::getenv("VKR_CHECK_RING") && std::string(std::getenv("VKR_CHECK_RING"))=="cpu";
+ for(unsigned p=0;p<2;p++){
+  const uint32_t flags=(timingOnly && !p && !cpuRings?FL_VULKAN_IMPORT:FL_MAP_CPU)|(gpuMode?FL_GPU_RENDER:0u);
+  if(flCreateChannelEx((prefix+(p?".nv12":".rgba")).c_str(),w,h,p?FL_FORMAT_NV12:rgbFormat,4,flags,&ch[p])!=FL_OK)return 2;
+ }
  if(std::getenv("VKR_CHECK_SECONDS"))return rateCell(prefix,ch,rgbFormat,w,h,target,timeout);
  std::map<int64_t,Image> saved[2];std::set<uint64_t> hashes;unsigned matched=0;int worst=0;
  auto deadline=Clock::now()+std::chrono::seconds(timeout);
