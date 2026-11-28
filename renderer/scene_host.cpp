@@ -949,6 +949,12 @@ bool SceneHost::frame(VkContext& vk, ExternalVideoPool& pool, VideoPass& pass, b
         signalSems.push_back(extras.signalSems[i]);
         signalValues.push_back(extras.signalValues[i]);
     }
+    // GPU scene outputs are published right after this submit, with this
+    // binary semaphore exported as their ready fence.
+    if (VkSemaphore ready = portableOutput_.readySemaphore((frameIndex_-1)%kFramesInFlight)) {
+        signalSems.push_back(ready);
+        signalValues.push_back(0);
+    }
 
     if (gated) {
         waitSems.push_back(f.testGate);

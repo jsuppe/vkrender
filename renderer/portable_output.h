@@ -17,6 +17,13 @@ public:
     void retire(VkContext&, unsigned slot);
     void record(VkContext&, unsigned slot, VkCommandBuffer, VkImage, VkExtent2D,
                 VkFormat, VkImageLayout, int64_t pts);
+    // Signal semaphore to add to this slot's queue submit (GPU output with
+    // SYNC_FD export), else VK_NULL_HANDLE.
+    VkSemaphore readySemaphore(unsigned slot) {
+#ifndef _WIN32
+        if(gpu_)return gpu_->readySemaphore(slot);
+#endif
+        (void)slot;return VK_NULL_HANDLE; }
     void submitted(unsigned slot) {
 #ifndef _WIN32
         if(gpu_){gpu_->submitted(slot);return;}

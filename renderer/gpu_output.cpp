@@ -411,7 +411,7 @@ struct GpuOutput::Impl {
     VkDescriptorSet set{};
     flBuffer acquired{};
     int64_t pts = 0;
-    bool pending = false, armed = false;
+    bool pending = false, armed = false, published = false;
     FrameGpuTrace trace;
   };
   struct Output {
@@ -424,6 +424,32 @@ struct GpuOutput::Impl {
   };
   bool attempted = false;
   VkDeviceSize maxStorageRange = 0;
+  // Early publication: one exportable binary semaphore per frame slot.
+  VkDevice device{};
+  VkSemaphore ready[2]{};
+  bool readyAttached[2]{};
+  bool syncFdExport = false;
+  void initReady(VkContext &v) {
+    device = v.device;
+    if (!v.hasSyncFd || !vkGetPhysicalDeviceExternalSemaphoreProperties || !vkGetSemaphoreFdKHR)
+      return;
+    VkPhysicalDeviceExternalSemaphoreInfo query{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO};
+    query.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+    VkExternalSemaphoreProperties props{VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES};
+    vkGetPhysicalDeviceExternalSemaphoreProperties(v.phys, &query, &props);
+    if (!(props.externalSemaphoreFeatures & VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT))
+      return;
+    for (auto &s : ready) {
+      VkExportSemaphoreCreateInfo e{VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO};
+      e.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+      VkSemaphoreCreateInfo ci{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+      ci.pNext = &e;
+      if (vkCreateSemaphore(v.device, &ci, nullptr, &s) != VK_SUCCESS)
+        return;
+    }
+    syncFdExport = true;
+  }
   std::vector<Output> outputs;
   VkDescriptorSetLayout sets{};
   VkDescriptorPool descriptors{};
@@ -495,7 +521,13 @@ struct GpuOutput::Impl {
     auto r = vkCreateComputePipelines(v.device, VK_NULL_HANDLE, 1, &ci, nullptr,
                                       &pipeline);
     vkDestroyShaderModule(v.device, module, nullptr);
-    return r == VK_SUCCESS;
+    if (r != VK_SUCCESS)
+      return false;
+    initReady(v);
+    VKR_LOG("scene output: %s", syncFdExport
+        ? "published at submit with a SYNC_FD ready fence"
+        : "published after the frame fence (SYNC_FD export unavailable)");
+    return true;
   }
   void close(VkContext &v, Output &o) {
     for (auto &[k, i] : o.images)
@@ -518,6 +550,16 @@ void GpuOutput::configure(const std::vector<std::string> &names) {
   VKR_LOG("scene output: strict GPU-only mode; unsupported imports are refused "
           "(no CPU fallback)");
 }
+VkSemaphore GpuOutput::readySemaphore(unsigned slot) {
+  if (!impl->syncFdExport)
+    return VK_NULL_HANDLE;
+  for (auto &o : impl->outputs)
+    if (o.frames[slot % 2].armed) {
+      impl->readyAttached[slot % 2] = true;
+      return impl->ready[slot % 2];
+    }
+  return VK_NULL_HANDLE;
+}
 void GpuOutput::submitted(unsigned slot) {
   for (auto &o : impl->outputs) {
     auto &f = o.frames[slot % 2];
@@ -527,6 +569,34 @@ void GpuOutput::submitted(unsigned slot) {
       f.trace.submitted((uint64_t)f.pts);
     }
   }
+  if (!impl->readyAttached[slot % 2])
+    return;
+  impl->readyAttached[slot % 2] = false;
+  // The submit just made signals ready[slot]; export it (this also returns the
+  // semaphore to unsignaled for its next use) and publish every armed output
+  // now. FrameLink duplicates the borrowed fd for the consumer.
+  VkSemaphoreGetFdInfoKHR gi{VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR};
+  gi.semaphore = impl->ready[slot % 2];
+  gi.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+  int fd = -1;
+  if (vkGetSemaphoreFdKHR(impl->device, &gi, &fd) != VK_SUCCESS) {
+    // The semaphore may still hold a signal: never reuse it. Later frames
+    // publish after the frame fence.
+    VKR_ERR("scene output: SYNC_FD export failed; publishing after the frame fence");
+    impl->syncFdExport = false;
+    return;
+  }
+  vkrtrace::Scope scope("output.gpu_publish");
+  for (auto &o : impl->outputs) {
+    auto &f = o.frames[slot % 2];
+    if (!f.pending || f.published || o.failed)
+      continue;
+    if (flSubmitSyncFd(o.channel, &f.acquired, fd, f.pts) != FL_OK)
+      o.failed = true;
+    f.published = true;
+  }
+  if (fd >= 0)
+    ::close(fd);
 }
 void GpuOutput::retire(VkContext &v, unsigned slot) {
   vkrtrace::Scope scope("output.gpu_publish");
@@ -534,9 +604,11 @@ void GpuOutput::retire(VkContext &v, unsigned slot) {
     auto &f = o.frames[slot % 2];
     if (f.pending) {
       f.trace.collect(v);
-      if (flSubmitSyncFd(o.channel, &f.acquired, -1, f.pts) != FL_OK)
+      // Published at submit unless SYNC_FD export is unavailable.
+      if (!f.published && flSubmitSyncFd(o.channel, &f.acquired, -1, f.pts) != FL_OK)
         o.failed = true;
       f.pending = false;
+      f.published = false;
     }
     if (o.failed && !o.frames[0].pending && !o.frames[1].pending)
       impl->close(v, o);
@@ -776,6 +848,9 @@ void GpuOutput::destroy(VkContext &v) {
       f.converted.clear(v);
     }
   }
+  for (auto &s : impl->ready)
+    if (s)
+      vkDestroySemaphore(v.device, s, nullptr);
   if (impl->pipeline)
     vkDestroyPipeline(v.device, impl->pipeline, nullptr);
   if (impl->layout)
