@@ -103,6 +103,7 @@ struct SceneOut {
 // instead, exactly as the client rings do.
 struct SlotIn {
     std::deque<flFrame> pending;
+    uint64_t lastSequence = 0; // input gap count: frames submitted, never adopted
     SceneHost::TraceFrame traceSlots[FL_MAX_POOL_SIZE]{};
     flChannel* channel = nullptr;
     std::string name;
@@ -166,7 +167,7 @@ int runWinService(const WinServeOptions& options) {
     uint32_t nextStreamId = 1;
     bool passBound = false;
     bool passNeedsBind = false;
-    uint64_t adoptions = 0;
+    uint64_t adoptions = 0, inputGaps = 0;
     // M37 baseline: producer-submit -> renderer-adopt latency, the ONE number
     // the framelink migration must not regress (docs/MIGRATION.md). Producers
     // stamp steady_clock ns into ptsNs; MSVC's steady_clock is QPC-based and
@@ -646,6 +647,9 @@ int runWinService(const WinServeOptions& options) {
             if (f._readyValue > 1 && f._readyValue - 1 > s.lastConsumedSignal)
                 s.pendingConsumed = f._readyValue - 1;
             ++adoptions;
+            if (s.lastSequence && f.sequence > s.lastSequence + 1)
+                inputGaps += f.sequence - s.lastSequence - 1;
+            s.lastSequence = f.sequence;
             ++videoFramesSeen;
             if (f.ptsNs > 0) {
                 const int64_t d = nowNs() - f.ptsNs;
@@ -955,15 +959,17 @@ int runWinService(const WinServeOptions& options) {
                 if (s.currentSlot >= 0) ++liveCount;
             if (hopSamples) {
                 VKR_LOG("service: %llu adoptions in 5s (pool %zu slots, %zu producers) "
-                        "hop avg %.2f ms max %.2f ms over %llu",
+                        "hop avg %.2f ms max %.2f ms over %llu; input gaps %llu",
                         (unsigned long long)adoptions, pool.slots.size(), liveCount,
                         (double)hopTotalUs / (double)hopSamples / 1000.0,
-                        (double)hopMaxUs / 1000.0, (unsigned long long)hopSamples);
+                        (double)hopMaxUs / 1000.0, (unsigned long long)hopSamples,
+                        (unsigned long long)inputGaps);
             } else {
-                VKR_LOG("service: %llu adoptions in 5s (pool %zu slots, %zu producers)",
-                        (unsigned long long)adoptions, pool.slots.size(), liveCount);
+                VKR_LOG("service: %llu adoptions in 5s (pool %zu slots, %zu producers); input gaps %llu",
+                        (unsigned long long)adoptions, pool.slots.size(), liveCount,
+                        (unsigned long long)inputGaps);
             }
-            adoptions = 0;
+            adoptions = inputGaps = 0;
             hopSamples = hopTotalUs = hopMaxUs = 0;
             rateWindowStart = nowNs();
         }

@@ -172,7 +172,7 @@ struct Ctx {
 
     std::vector<uint64_t> nv12Mods, argbMods;
 
-    uint64_t adoptions = 0;
+    uint64_t adoptions = 0, inputGaps = 0;
     int videoFramesSeen = 0;
 };
 
@@ -789,6 +789,7 @@ bool hasContentChild(Ctx& ctx, Stream* s) {
 // receivers), true for a GPU producer only if it flushed.
 struct FlSlotIn {
     std::deque<flFrame> pending;
+    uint64_t lastSequence = 0; // input gap count: frames submitted, never adopted
     flChannel* channel = nullptr;
     std::string name;
     uint64_t uid = 0;        // scene stream id
@@ -968,6 +969,9 @@ void flPollSlots(Ctx& ctx, std::vector<FlSlotIn>& slots, AvInput& av, SceneHost&
         s.currentSlot = (int64_t)s.keys[f.slot];
         s.lastAdoptNs=nowNs();if(!s.firstAdoptNs)s.firstAdoptNs=s.lastAdoptNs;++s.adopted;
         ++ctx.adoptions;
+        if (s.lastSequence && f.sequence > s.lastSequence + 1)
+            ctx.inputGaps += f.sequence - s.lastSequence - 1;
+        s.lastSequence = f.sequence;
         ++ctx.videoFramesSeen;
         if (f.ptsNs > 0) {
             const int64_t d = nowNs() - f.ptsNs;
@@ -1301,18 +1305,19 @@ int runWaylandCompositor(const WaylandOptions& options) {
                 if (s.currentSlot >= 0) ++flLive;
             if (hopSamples) {
                 VKR_LOG("compositor: %llu adoptions in 5s (pool %zu slots, %zu wayland + "
-                        "%zu framelink) hop avg %.2f ms max %.2f ms over %llu",
+                        "%zu framelink) hop avg %.2f ms max %.2f ms over %llu; input gaps %llu",
                         (unsigned long long)ctx.adoptions, pool.slots.size(),
                         ctx.streams.size(), flLive,
                         (double)hopTotalUs / (double)hopSamples / 1000.0,
-                        (double)hopMaxUs / 1000.0, (unsigned long long)hopSamples);
+                        (double)hopMaxUs / 1000.0, (unsigned long long)hopSamples,
+                        (unsigned long long)ctx.inputGaps);
             } else {
                 VKR_LOG("compositor: %llu adoptions in 5s (pool %zu slots, %zu wayland + "
-                        "%zu framelink)",
+                        "%zu framelink); input gaps %llu",
                         (unsigned long long)ctx.adoptions, pool.slots.size(),
-                        ctx.streams.size(), flLive);
+                        ctx.streams.size(), flLive, (unsigned long long)ctx.inputGaps);
             }
-            ctx.adoptions = 0;
+            ctx.adoptions = ctx.inputGaps = 0;
             hopSamples = hopTotalUs = hopMaxUs = 0;
             rateWindowStart = nowNs();
         }
