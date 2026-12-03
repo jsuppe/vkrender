@@ -298,7 +298,7 @@ docs/       design notes, platform guides and dated evidence
 
 See [ROADMAP.md](ROADMAP.md), which opens with the current status. Renderer
 milestones through M43 have been built; FrameLink integration tracks FrameLink
-M6 (pin `0d72a94b` in `cmake/framelink-revision.txt`; see
+1.0.0 (pin `v1.0.0`, `edd46154`, in `cmake/framelink-revision.txt`; see
 [docs/FRAMELINK_CURRENT.md](docs/FRAMELINK_CURRENT.md)). The backlog and future ideas live there and in
 the GitHub issues.
 
