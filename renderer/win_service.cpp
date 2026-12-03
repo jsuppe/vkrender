@@ -115,6 +115,9 @@ struct SlotIn {
     uint64_t currentReady = 0;
     uint64_t lastConsumedSignal = 0;
     uint64_t pendingConsumed = 0; // 0 = nothing to signal this frame
+    // FrameLink 1.0 decision 3: the current frame's ready fence has been seen
+    // at or past currentReady with a real value, i.e. while its producer lived.
+    bool currentConfirmed = false;
     bool departing = false;
     int64_t departedNs = 0;
 };
@@ -233,6 +236,7 @@ int runWinService(const WinServeOptions& options) {
         s.readySem = s.consumedSem = VK_NULL_HANDLE;
         s.currentSlot = -1;
         s.currentReady = 0;
+        s.currentConfirmed = false;
         s.lastConsumedSignal = 0;
         s.pendingConsumed = 0;
     };
@@ -543,6 +547,12 @@ int runWinService(const WinServeOptions& options) {
                 if (!s.departing && s.currentSlot >= 0) {
                     s.departing = true;
                     s.departedNs = nowNs();
+                    uint64_t ready = 0;
+                    if (s.readySem) vkGetSemaphoreCounterValue(vk.device, s.readySem, &ready);
+                    VKR_LOG("service: '%s' producer departed; frame %llu %s, ready fence %llu",
+                            s.name.c_str(), (unsigned long long)s.currentReady,
+                            s.currentConfirmed ? "confirmed" : "not yet confirmed",
+                            (unsigned long long)ready);
                 }
                 continue;
             }
@@ -635,6 +645,7 @@ int runWinService(const WinServeOptions& options) {
             s.departing = false;
             s.currentSlot = (int64_t)key;
             s.currentReady = f._readyValue;
+            s.currentConfirmed = false;
             if (vkrtrace::enabled()) {
                 s.traceSlots[f.slot] = {int64_t(key), vkrtrace::id(s.name.c_str()),
                     s.generation, f.sequence, f._readyValue, f.ptsNs};
@@ -729,6 +740,30 @@ int runWinService(const WinServeOptions& options) {
         // keep flowing, or their rings fill and they stall behind a moderator
         // decision they cannot see.
         bool live[kInSlots] = {};
+        // FrameLink 1.0 decision 3. Under FL_GPU_SYNC our submit waits on the
+        // ready fence itself, and a producer that dies mid-frame releases that
+        // wait (the shared fence reads UINT64_MAX) although its writes may
+        // never have run. flFrameConfirmed cannot be used here: it needs the
+        // frame still held, and we release for bookkeeping at adoption. So
+        // apply its rule ourselves, narrowed: a frame whose fence we saw reach
+        // its value while the producer lived is confirmed; one never seen
+        // complete whose fence then reads UINT64_MAX is not. The first draw of
+        // it cannot be withheld (it is in the submit that presents), but the
+        // departure does not keep sampling it for the exit animation.
+        static const bool testUnconfirmed = getenv("VKR_TEST_UNCONFIRMED_DEPARTURE") != nullptr;
+        for (SlotIn& s : inSlots) {
+            if (s.currentSlot < 0 || !s.readySem || s.currentConfirmed) continue;
+            uint64_t ready = 0;
+            if (vkGetSemaphoreCounterValue(vk.device, s.readySem, &ready) != VK_SUCCESS) continue;
+            if (testUnconfirmed && s.departing) ready = UINT64_MAX;
+            if (ready != UINT64_MAX) {
+                if (ready >= s.currentReady && !testUnconfirmed) s.currentConfirmed = true;
+            } else if (s.departing) {
+                VKR_LOG("service: '%s' producer died before confirming frame %llu; dropped without the exit animation",
+                        s.name.c_str(), (unsigned long long)s.currentReady);
+                host.forgetStream(s.uid); // the reap below then drops the ring
+            }
+        }
         for (SlotIn& s : inSlots) {
             const size_t idx = (size_t)(&s - inSlots.data());
             if (s.departing && s.currentSlot >= 0 &&
