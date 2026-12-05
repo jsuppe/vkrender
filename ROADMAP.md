@@ -1,19 +1,27 @@
 # Roadmap
 
-## Current status — 2026-11-17
+## Current status — 2026-12-05
 
-- **FrameLink integration:** the renderer tracks FrameLink M1–M5b (PRs #10–#13) and is pinned to FrameLink 1.0.0 (tag `v1.0.0`, `edd46154`, 2026-12-02) in `cmake/framelink-revision.txt`, which CMake and CI both enforce. The Windows service applies FrameLink decision 3 to departing inputs; the pin history and checks are in [docs/FRAMELINK_CURRENT.md](docs/FRAMELINK_CURRENT.md). FrameLink's own status is in its [STATUS.md](https://github.com/jsuppe/framelink/blob/master/docs/STATUS.md).
+- **FrameLink integration:** pinned to FrameLink **1.0.0** (tag `v1.0.0`, `edd46154`, released 2026-12-02) in `cmake/framelink-revision.txt`, which CMake and CI both enforce (PR #26). vkrender-airplay pins the same commit. The Windows service applies FrameLink decision 3 to departing inputs. Pin history and checks: [docs/FRAMELINK_CURRENT.md](docs/FRAMELINK_CURRENT.md). FrameLink's own status is in its [STATUS.md](https://github.com/jsuppe/framelink/blob/master/docs/STATUS.md).
+- **Merged since 2026-11-17:** PR #23 (pin `0d72a94b`) and #24 (its Windows check); PR #25 (frame identity tracing on Linux and Android; A/V input with a two-frame receive queue and a 13-slot ring, and frames pending at a session end presented; Linux NV12 FrameLink rings imported on the GPU; dedicated DMA-BUF imports; optional Android A/V input); PR #26 (FrameLink 1.0.0).
+- **Checked at the 1.0.0 pin (2026-12-02):** Linux CTest 22/22. Windows `ctest --preset ci` 13/13 and `--preset hardware` 5/5, the NV12/BGRA service-output, NV12-input and 600-frame GPU pixel scripts, and producer departures. vkrender-airplay self-test 6/6. Hosted CI, all jobs. Android: CI builds only, no on-device run at this pin.
+- **Open items:**
+  - The appliance (`vkr_appliance`, `vkrender.ini`) always passes `--window`, so it cannot use the fullscreen-across-displays mode from PR #15.
+  - Fullscreen on two or more real displays, and the display on/off checkboxes, are untested.
+  - M24 and M25 below are still marked in progress; their remaining items have not been re-checked since August. AirPlay PIN pairing (M25) does not work end to end.
+  - Each scene preview read waits for the GPU inside the render loop: with a preview every 150 ms, 290–299 of 300 frames were acquired, against 300 of 300 without (found in PR #25).
+  - Android A/V input: the in-APK synthetic producer cannot keep real time at 1080p or BGRA 720p60 on the TCL tablet.
+- **Issues (triaged 2026-12-05):** #1, #2, #3, #4 and #8 still apply. They concern `vkdecoder`, the original RTSP pipeline, which does not go through FrameLink; for example it still waits on the CPU with `vaSyncSurface` (#1). #6 is done by M7.1 below except returning release fences through `AImage_deleteAsync`.
 - **Renderer M6 repair:** FrameLink's Windows readiness cites renderer commit `a6a1906`. It accepts `--av-latency-ms 0`, caps the option at 2000 and leaves the 100 ms default unchanged. It is on `master` as `86853d6` (cherry-picked unchanged onto current `master`).
 - **Tooling:** builds use `CMakePresets.json` and Ninja on Linux and Windows, with output in `build/Release` on both (PR #17). CI runners are pinned.
 - **Scene output repair (PR #20):** since FrameLink `12326e17` (2026-11-01) a producer must submit the exact buffer it acquired. The Windows scene output rebuilt it without its image, so FrameLink refused every frame and no scene output (virtual camera included) delivered anything from then until the fix on 2026-11-17. The fix passes the acquired buffer back. The existing end-to-end check now runs as `scene_output_rgba_nv12` and `scene_output_rgb10_nv12` in a new `hardware` test preset; both fail without the fix and pass with it. Hosted CI has no GPU, so the preset is run by hand on a Windows GPU machine.
 - **Fullscreen across all displays with on-screen controls (PR #15, merged 2026-11-17):** one borderless window per monitor, and a Dear ImGui panel on the primary display. Tested with three `--window` windows on one monitor: the panel shows only on the primary window and is absent from the scene-output feed; panel controls, ESC from any window and the scene spanning the windows all work. **Not yet tested:** the one-window-per-monitor fullscreen path on two or more real displays, and the display on/off checkboxes (refused in `--window` mode by design).
 - **Checked end to end on Windows (2026-11-17), from current `master` with FrameLink `c6d7db7`:** `ctest --preset hardware` 5/5 and `ctest --preset ci` 13/13; the scene-output, NV12-service, NV12-input and 600-frame GPU pixel scripts pass; and the virtual camera works end to end (test producer → renderer → scene output → framecam `--mf` → 90 frames captured from "vkrender Camera" by a Media Foundation client).
-- **Open item:** the appliance (`vkr_appliance`, `vkrender.ini`) always passes `--window`, so it cannot use the fullscreen-across-displays mode from PR #15.
-- **Milestones M27–M43** were built 2026-08-07 → 2026-08-13 but never got sections here; see [M27–M43](#m27m43--recorded-from-history). M24 and M25 below are still marked in progress; their remaining items have not been re-checked since August.
+- **Milestones M27–M43** were built 2026-08-07 → 2026-08-13 but never got sections here; see [M27–M43](#m27m43--recorded-from-history).
 
 ## Execution scope — 2026-10-29 (historical)
 
-Since that date the renderer CI/merge work landed (PRs #10–#13), and the FrameLink audio/video work it waited on shipped in FrameLink M1–M5b. The list below is as written then.
+Since that date the renderer CI/merge work landed (PRs #10–#13), and the FrameLink audio/video work it waited on shipped in FrameLink M1–M7 (1.0.0). The list below is as written then; the boxes and the notes in *italics* were updated on 2026-12-05.
 
 The current delivery plan is GPU/parity integration plus synchronized audio/video
 session evaluation. Older milestones below remain historical/deferred proposals,
@@ -23,17 +31,18 @@ or HDR work.
 - [x] FrameLink #1 and renderer #10 GPU baseline merged after stress/reconnect tests.
 - [x] Linux/Android control, Binder lifecycle, bounded preview and secondary-display
       implementation integrated in renderer #11; final CI/merge gate remains.
-- [ ] Final integration CI and merge, with platform qualification limitations recorded.
-- [ ] FrameLink audio/video work (in progress separately): audit timestamps/clocks,
+- [x] Final integration CI and merge, with platform qualification limitations recorded. *PRs #10–#13; limits in [platform qualification](docs/PLATFORM_PARITY.md).*
+- [x] FrameLink audio/video work (in progress separately): audit timestamps/clocks,
       runnable GStreamer example pairing FrameLink video with an existing audio path,
       measurable loss/discontinuity/drift tests and explicit track negotiation.
-- [ ] Prefer separate PCM audio/video tracks sharing clock/session identity; F32/S16,
+- [x] Prefer separate PCM audio/video tracks sharing clock/session identity; F32/S16,
       explicit rate/channel layout, first-sample timestamp, count/sequence/generation.
       Do not add audio payloads to `flFrame` or implicit codecs/mixing/resampling.
-- [ ] Reuse existing audio transport if it meets cross-platform needs; only implement
+- [x] Reuse existing audio transport if it meets cross-platform needs; only implement
       a bounded companion PCM transport if the evaluation demonstrates a gap.
-- [ ] Document Linux/Windows/Android tested/build-only/unsupported results and merge
+- [x] Document Linux/Windows/Android tested/build-only/unsupported results and merge
       audio sample/tests separately after review and CI.
+      *These four were done in FrameLink: the A/V session contract with separate PCM tracks (M2), its own PCM elements `framelinkaudiosink` and `framelinkaudiosrc`, and the [capability matrix](https://github.com/jsuppe/framelink/blob/master/docs/CAPABILITY_MATRIX.md) of FrameLink 1.0.0.*
 
 No blanket zero-copy, zero-buffering, drop-free or physical scanout timing claims.
 See [platform qualification](docs/PLATFORM_PARITY.md),
