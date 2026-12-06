@@ -1,0 +1,98 @@
+# vkrender 1.0.0 — release plan
+
+Proposed and R0 decided by Jon on 2026-12-06. vkrender has never had a
+versioned release (the August `client-sdk` release was retired in M38). This
+plan takes the compositor, its receivers and the Windows appliance to 1.0.0 on
+FrameLink 1.0.x. Milestones are R0–R6, so they don't clash with the renderer's
+M1–M43.
+
+Rules carried over from FrameLink M6/M7: every failure is recorded and stands (a
+repeat run does not replace it); gate, scope and API decisions are Jon's; merges
+to `master`, tags and releases only with Jon's approval.
+
+## R0 — Scope and gates (decided 2026-12-06)
+
+| Decision | Jon's choice |
+|---|---|
+| Platforms | **Windows, Linux and Android equally**: all three qualified to the same gates |
+| Receivers supported in 1.0 | **AirPlay, WebRTC (WHIP), Miracast, RTSP** |
+| Receiver coverage | **Add Linux AirPlay**. Miracast stays Windows-only (Windows API) |
+| `vkdecoder` (original two-process RTSP pipeline, not FrameLink) | **Retire it** |
+| Delivery | **Source only**: tag, release notes and docs; no binaries |
+| Qualification gates | **FrameLink's gates**, end to end through the compositor (R5) |
+| Dependency pins | **Pin all three**: vkrender and vkrender-airplay on FrameLink `v1.0.0`; framecam gets the same enforced pin |
+
+Not decided yet, and needed before R5: the component list beyond receivers.
+The scene output and virtual camera (framecam), the A/V session in slot zero,
+the moderator console and control API, and the appliance and installer are
+assumed **in** until R1's inventory says otherwise.
+
+Receivers by platform as implemented today (R1 confirms each):
+
+| Receiver | Windows | Linux | Android |
+|---|---|---|---|
+| AirPlay | `vkr_airplay` (vkrender-airplay, GPLv3) | stock UxPlay as a Wayland client of `vkrenderer --wayland` (M17) | airplay APK (vendored UxPlay core, GPLv3) |
+| WebRTC (WHIP) | `vkr_webrtc` | `vkr_webrtc` | webrtc APK |
+| Miracast | `vkr_miracast` | — (Windows API) | — |
+| RTSP | `vkr_rtsp` | `vkr_rtsp` | rtsp APK |
+
+## R1 — Inventory and capability matrix
+
+- [ ] Re-check M24 (scene-out consumers, virtual camera) and M25 (appliance) item by item; neither has been re-checked since August.
+- [ ] For every component × platform, record **tested / build-only / untested** with the evidence, in a capability matrix like FrameLink's (`docs/CAPABILITY_MATRIX.md`).
+- [ ] Android on a device at the FrameLink 1.0.0 pin (so far CI builds only): renderer service, Binder surfaces, receivers, A/V input.
+- [ ] Linux `--wayland` at the pin: compositor presenting into a host session, FrameLink inputs, A/V input.
+- [ ] Linux AirPlay: does the M17 UxPlay-as-Wayland-client path still work with the current compositor?
+- [ ] Decide the remaining components (above) with Jon.
+
+## R2 — Appliance and outputs complete
+
+- [ ] Appliance can use fullscreen across displays (it always passes `--window` today).
+- [ ] Installer complete: renderer, receivers, framecam, vkrender-airplay, GStreamer runtime check. (Source-only release: the installer is built from source and checked, not published.)
+- [ ] Presentation layout and virtual-camera gating finished (M25).
+- [ ] Multi-display fullscreen and the display on/off controls tested on two or more real displays. **Needs a second monitor on the Windows test host.**
+- [ ] framecam: enforced FrameLink pin (`cmake/framelink-revision.txt`, as vkrender does).
+- [ ] Linux and Android equivalents of the outputs that 1.0 advertises there (scene output; display outputs on Android), per R1.
+
+## R3 — Receivers work with real senders, on every platform where they exist
+
+- [ ] AirPlay PIN pairing (M25): fix the three defects found on 2026-08-09: a fixed `VKR_PIN` is ignored; the overlay window never appears; a wrong PIN crashes the receiver and drops its mDNS advertisement.
+- [ ] Linux AirPlay: if the M17 path works, qualify it; if not, build a FrameLink producer for it. Where it lives (vkrender-airplay keeps GPLv3 code out of vkrender) is Jon's decision.
+- [ ] Live cast from a real sender for each receiver on each platform: AirPlay (Apple device), WHIP (the Flutter sender), Miracast (a Miracast source), RTSP (a local server and a camera).
+- [ ] vkrender-airplay CPU decode path rerun (not run at the 1.0.0 pin).
+- [ ] **Hardware needed:** an Apple device (iPad/iPhone/Mac) and a Miracast source.
+
+## R4 — Renderer quality and cleanup
+
+- [ ] Scene preview reads must not stall the render loop (with a preview every 150 ms, 290–299 of 300 frames were acquired; found in PR #25).
+- [ ] Retire `vkdecoder`: remove the executable, the legacy pipe protocol path in `renderer/main.cpp` and the decoder sources only it uses (`gst_d3d11_decoder`, `gst_va_decoder`), plus `d3d11va_decoder.cpp` and `mediacodec_decoder.cpp`, which are no longer built. Keep `gst_surface_decoder` (the Android decoder APK uses it). Update the README and docs.
+- [ ] Then close issues #1, #2, #3, #4 and #8 as obsolete (R0). #6's remaining part (release fences via `AImage_deleteAsync`) is in `mediacodec_decoder.cpp`, so its fate is Jon's decision at that point.
+- [ ] Android A/V test producer that keeps real time at 1080p and BGRA 720p60 (test tooling).
+
+## R5 — Qualification (FrameLink's gates)
+
+Per supported configuration and platform:
+- [ ] 1800 s runs at 1080p60 and 4K30 where the platform supports them, end to end (receiver or FrameLink input → compositor → scene output / display / virtual camera): against the frame period with **zero misses**, **memory growth ≤ 64 kB/min**, **flat handles and threads**.
+- [ ] A/V session in slot zero: complete video and PCM, the exact A/V offset.
+- [ ] Faults and lifecycle: producer dying mid-frame (the decision 3 path), renderer restart, receivers reconnecting, display and power changes.
+- [ ] Every failure recorded; limits go to Jon as decisions, as in FrameLink M6.
+
+## R6 — Release (source only)
+
+- [ ] Compatibility statement: FrameLink `v1.0.0`, `FL_VERSION` 6; vkrender-airplay and framecam revisions.
+- [ ] Install and build docs per platform; clean-checkout build and test run on each platform.
+- [ ] Licensing: vkrender-airplay and the Android airplay APK carry GPLv3 (vendored UxPlay); the release notes say so.
+- [ ] Release notes with the capability matrix and known limits; tag `v1.0.0` and GitHub release, with Jon's approval.
+
+## Order and dependencies
+
+R1 follows R0. R2, R3 and R4 then run in parallel; R3's live casts and R2's
+multi-display check are blocked on the hardware above. R5 follows R2–R4; R6
+follows R5.
+
+## Out of scope for 1.0 unless added
+
+FrameLink 1.1 (for example, letting `flFrameConfirmed` accept a frame already
+released for bookkeeping); cloud calling via LiveKit (M26); HDR; Vulkan Video
+decode; hybrid GPU and Intel/AMD NV12 validation (these were `vkdecoder` issues
+#4 and #2).

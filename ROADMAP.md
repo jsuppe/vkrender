@@ -2,6 +2,7 @@
 
 ## Current status — 2026-12-05
 
+- **Next release: vkrender 1.0.0.** Plan, milestones R0–R6 and Jon's R0 decisions (2026-12-06): [docs/release-1.0/PLAN.md](docs/release-1.0/PLAN.md).
 - **FrameLink integration:** pinned to FrameLink **1.0.0** (tag `v1.0.0`, `edd46154`, released 2026-12-02) in `cmake/framelink-revision.txt`, which CMake and CI both enforce (PR #26). vkrender-airplay pins the same commit. The Windows service applies FrameLink decision 3 to departing inputs. Pin history and checks: [docs/FRAMELINK_CURRENT.md](docs/FRAMELINK_CURRENT.md). FrameLink's own status is in its [STATUS.md](https://github.com/jsuppe/framelink/blob/master/docs/STATUS.md).
 - **Merged since 2026-11-17:** PR #23 (pin `0d72a94b`) and #24 (its Windows check); PR #25 (frame identity tracing on Linux and Android; A/V input with a two-frame receive queue and a 13-slot ring, and frames pending at a session end presented; Linux NV12 FrameLink rings imported on the GPU; dedicated DMA-BUF imports; optional Android A/V input); PR #26 (FrameLink 1.0.0).
 - **Checked at the 1.0.0 pin (2026-12-02):** Linux CTest 22/22. Windows `ctest --preset ci` 13/13 and `--preset hardware` 5/5, the NV12/BGRA service-output, NV12-input and 600-frame GPU pixel scripts, and producer departures. vkrender-airplay self-test 6/6. Hosted CI, all jobs. Android: CI builds only, no on-device run at this pin.
