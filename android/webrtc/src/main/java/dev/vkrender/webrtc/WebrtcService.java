@@ -11,6 +11,7 @@ import android.content.ServiceConnection;
 import android.content.pm.ServiceInfo;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
@@ -25,7 +26,7 @@ import dev.vkrender.IVkRendererService;
 
 /**
  * M22: WHIP room client app. Binds the renderer and holds up to 12 slot
- * Surfaces (acquireInputSurfaceSlot) - one per presenter. The native side
+ * Surfaces (acquireInputSurfaceWithOwner) - one per presenter. The native side
  * (whip_room on webrtcbin) accepts concurrent WHIP sessions and calls back up
  * here for a slot Surface per presenter track, so each presenter lands on
  * their own cube face. Any WHIP sender works: the Flutter app, a browser,
@@ -40,6 +41,10 @@ public class WebrtcService extends Service {
     private static final String CHANNEL_ID = "vkrender.webrtc";
     private static final String RENDERER_PACKAGE = "dev.vkrender.renderer";
     private static final String RENDERER_SERVICE = "dev.vkrender.renderer.RendererService";
+    /** Owner token for our renderer Surfaces. It lives as long as this
+     * process, so if the receiver is killed the renderer sees the Binder die
+     * and releases our streams instead of leaving a frozen tile. */
+    private final IBinder owner = new Binder();
     private static final String WHIP_SERVICE_TYPE = "_vkrender-whip._tcp";
     private static final int WHIP_PORT = 8889;
     private static final int MAX_PRESENTERS = 12;
@@ -121,14 +126,14 @@ public class WebrtcService extends Service {
         }
         if (slot < 0) return null;
         try {
-            Surface s = r.acquireInputSurfaceSlot(slot);
+            Surface s = r.acquireInputSurfaceWithOwner(slot, owner);
             if (s == null) return null;
             slotUsed[slot] = true;
             sessionSlots.put(sessionId, slot);
             Log.i(TAG, "webrtc: session " + sessionId + " -> renderer slot " + slot);
             return s;
         } catch (Exception e) {
-            Log.w(TAG, "webrtc: acquireInputSurfaceSlot failed: " + e);
+            Log.w(TAG, "webrtc: acquireInputSurfaceWithOwner failed: " + e);
             return null;
         }
     }
@@ -141,9 +146,9 @@ public class WebrtcService extends Service {
         IVkRendererService r = renderer;
         if (r == null) return;
         try {
-            r.releaseInputSurfaceSlot(slot);
+            r.releaseInputSurfaceWithOwner(slot, owner);
         } catch (Exception e) {
-            Log.w(TAG, "webrtc: releaseInputSurfaceSlot failed: " + e);
+            Log.w(TAG, "webrtc: releaseInputSurfaceWithOwner failed: " + e);
         }
     }
 

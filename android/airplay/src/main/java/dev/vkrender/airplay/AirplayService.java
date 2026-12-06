@@ -11,6 +11,7 @@ import android.content.ServiceConnection;
 import android.content.pm.ServiceInfo;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
 import android.provider.Settings;
@@ -41,6 +42,10 @@ public class AirplayService extends Service {
     private static final String CHANNEL_ID = "vkrender.airplay";
     private static final String RENDERER_PACKAGE = "dev.vkrender.renderer";
     private static final String RENDERER_SERVICE = "dev.vkrender.renderer.RendererService";
+    /** Owner token for our renderer Surfaces. It lives as long as this
+     * process, so if the receiver is killed the renderer sees the Binder die
+     * and releases our streams instead of leaving a frozen tile. */
+    private final IBinder owner = new Binder();
 
     private native boolean nativeStart(Surface surface, String name, byte[] hwaddr,
                                        String keyfile);
@@ -98,14 +103,14 @@ public class AirplayService extends Service {
             public void onServiceConnected(ComponentName name, IBinder service) {
                 try {
                     IVkRendererService renderer = IVkRendererService.Stub.asInterface(service);
-                    renderer.releaseInputSurface(); // drop any stale stream of ours
-                    Surface s = renderer.acquireInputSurface();
+                    renderer.releaseInputSurfaceWithOwner(0, owner); // drop any stale stream of ours
+                    Surface s = renderer.acquireInputSurfaceWithOwner(0, owner);
                     if (s != null) {
                         rendererAlive = true;
                         result.offer(s);
                     }
                 } catch (Exception e) {
-                    Log.w(TAG, "airplay: acquireInputSurface failed: " + e);
+                    Log.w(TAG, "airplay: acquireInputSurfaceWithOwner failed: " + e);
                 }
             }
 

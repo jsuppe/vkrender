@@ -63,7 +63,7 @@ Results: [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) (2026-12-06).
 - [ ] Linux AirPlay: if the M17 path works, qualify it; if not, build a FrameLink producer for it. Where it lives (vkrender-airplay keeps GPLv3 code out of vkrender) is Jon's decision.
 - [ ] Live cast from a real sender for each receiver on each platform: AirPlay (Apple device), WHIP (the Flutter sender), Miracast (a Miracast source), RTSP (a local server and a camera).
 - [ ] vkrender-airplay CPU decode path rerun (not run at the 1.0.0 pin).
-- [ ] Android receivers take owner-tracked Surfaces (`acquireInputSurfaceWithOwner`), so a killed receiver no longer leaves a frozen tile (found in R1).
+- [x] Android receivers take owner-tracked Surfaces (`acquireInputSurfaceWithOwner`), so a killed receiver no longer leaves a frozen tile (found in R1). Done 2026-12-06; tablet results in [ANDROID_SURFACE_LIFECYCLE.md](../ANDROID_SURFACE_LIFECYCLE.md#bundled-receivers-2026-12-06).
 - [ ] Linux AirPlay with a real mirror: check whether waylandsink displays correctly without `wp_viewporter`.
 - [ ] **Hardware needed:** an Apple device (iPad/iPhone/Mac) and a Miracast source.
 
