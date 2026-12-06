@@ -38,12 +38,14 @@ Receivers by platform as implemented today (R1 confirms each):
 
 ## R1 — Inventory and capability matrix
 
-- [ ] Re-check M24 (scene-out consumers, virtual camera) and M25 (appliance) item by item; neither has been re-checked since August.
-- [ ] For every component × platform, record **tested / build-only / untested** with the evidence, in a capability matrix like FrameLink's (`docs/CAPABILITY_MATRIX.md`).
-- [ ] Android on a device at the FrameLink 1.0.0 pin (so far CI builds only): renderer service, Binder surfaces, receivers, A/V input.
-- [ ] Linux `--wayland` at the pin: compositor presenting into a host session, FrameLink inputs, A/V input.
-- [ ] Linux AirPlay: does the M17 UxPlay-as-Wayland-client path still work with the current compositor?
-- [ ] Decide the remaining components (above) with Jon.
+Results: [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) (2026-12-06).
+
+- [x] Re-check M24 (scene-out consumers, virtual camera) and M25 (appliance) item by item.
+- [x] For every component × platform, record **tested / build-only / untested** with the evidence.
+- [x] Android on a device at the FrameLink 1.0.0 pin: renderer, Binder surfaces, lifecycle, A/V input, RTSP and WHIP receivers live, AirPlay advertisement.
+- [ ] Linux `--wayland` at the pin: functional on llvmpipe only. **Blocked**: the Linux test host needs a reboot (NVIDIA driver mismatch); then rerun `ctest --preset hardware` (2 failures recorded) and the compositor on the GPU.
+- [x] Linux AirPlay: the M17 path still attaches and advertises (UxPlay 1.73); live video needs an Apple device (R3).
+- [ ] Decide the remaining components (matrix, last section) with Jon.
 
 ## R2 — Appliance and outputs complete
 
@@ -52,6 +54,7 @@ Receivers by platform as implemented today (R1 confirms each):
 - [ ] Presentation layout and virtual-camera gating finished (M25).
 - [ ] Multi-display fullscreen and the display on/off controls tested on two or more real displays. **Needs a second monitor on the Windows test host.**
 - [ ] framecam: enforced FrameLink pin (`cmake/framelink-revision.txt`, as vkrender does).
+- [ ] Web front door: the installer must fail, not skip, when the web component is selected and `installer/payload/webroot` is missing (today the installed `vkr_web` cannot start). The payload build needs Flutter on the build host.
 - [ ] Linux and Android equivalents of the outputs that 1.0 advertises there (scene output; display outputs on Android), per R1.
 
 ## R3 — Receivers work with real senders, on every platform where they exist
@@ -60,6 +63,8 @@ Receivers by platform as implemented today (R1 confirms each):
 - [ ] Linux AirPlay: if the M17 path works, qualify it; if not, build a FrameLink producer for it. Where it lives (vkrender-airplay keeps GPLv3 code out of vkrender) is Jon's decision.
 - [ ] Live cast from a real sender for each receiver on each platform: AirPlay (Apple device), WHIP (the Flutter sender), Miracast (a Miracast source), RTSP (a local server and a camera).
 - [ ] vkrender-airplay CPU decode path rerun (not run at the 1.0.0 pin).
+- [ ] Android receivers take owner-tracked Surfaces (`acquireInputSurfaceWithOwner`), so a killed receiver no longer leaves a frozen tile (found in R1).
+- [ ] Linux AirPlay with a real mirror: check whether waylandsink displays correctly without `wp_viewporter`.
 - [ ] **Hardware needed:** an Apple device (iPad/iPhone/Mac) and a Miracast source.
 
 ## R4 — Renderer quality and cleanup
