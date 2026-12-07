@@ -1048,6 +1048,7 @@ bool SceneHost::frame(VkContext& vk, ExternalVideoPool& pool, VideoPass& pass, b
         recordNs_ += tAfterRecord - tAfterAcquire;
         submitNs_ += tAfterSubmit - tAfterRecord;
         presentNs_ += tEnd - tAfterSubmit;
+        maxFrameNs_ = std::max(maxFrameNs_, tEnd - tFrameStart);
     }
     if (nowNs() - rateWindowStart_ > 5000000000ll) {
         VKR_LOG("scene: %llu frames in 5s (%s, %zu/%zu streams in scene, %zu windows)",
@@ -1059,11 +1060,11 @@ bool SceneHost::frame(VkContext& vk, ExternalVideoPool& pool, VideoPass& pass, b
             //          (under FIFO this is where vsync pacing shows up)
             // record = our own CPU work: recording, submit, present call
             VKR_LOG("scene-timing: per frame avg fence=%.1f acquire=%.1f record=%.1f "
-                    "submit=%.1f present=%.1f (ms)",
+                    "submit=%.1f present=%.1f, longest frame %.1f (ms)",
                     (double)fenceNs_ / renders_ * 1e-6, (double)acquireNs_ / renders_ * 1e-6,
                     (double)recordNs_ / renders_ * 1e-6, (double)submitNs_ / renders_ * 1e-6,
-                    (double)presentNs_ / renders_ * 1e-6);
-            fenceNs_ = acquireNs_ = recordNs_ = submitNs_ = presentNs_ = 0;
+                    (double)presentNs_ / renders_ * 1e-6, (double)maxFrameNs_ * 1e-6);
+            fenceNs_ = acquireNs_ = recordNs_ = submitNs_ = presentNs_ = maxFrameNs_ = 0;
         }
         renders_ = 0;
         rateWindowStart_ = nowNs();

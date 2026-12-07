@@ -276,6 +276,7 @@ private:
     int64_t recordNs_ = 0;  // command buffer recording
     int64_t submitNs_ = 0;  // vkQueueSubmit
     int64_t presentNs_ = 0; // vkQueuePresentKHR
+    int64_t maxFrameNs_ = 0; // longest single frame in the window
 
     // Snapshot control (P key, or VKR_SNAPSHOT_SECONDS for periodic dumps):
     // writes each window's last presented frame to scene-w<N>.ppm.
