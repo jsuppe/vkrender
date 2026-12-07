@@ -17,7 +17,9 @@
 //   [appliance]
 //   pin=auto            ; auto | <digits> | off
 //   layout=presentation
-//   window=             ; empty = 1280x720+80+80, or WxH+X+Y (repeatable ;)
+//   window=             ; empty = fullscreen on every display; windowed = one
+//                       ; normal window; none = no window (vcam-only);
+//                       ; or WxH+X+Y[:bezel] (repeatable with ;)
 //   webrtc_port=8889
 //   virtual_camera=1    ; 0 to skip
 //   vcam_mode=dshow     ; dshow | mf
@@ -230,7 +232,16 @@ int main(int argc, char** argv) {
     printf("vkrender appliance: PIN=%s layout=%s\n", pin.c_str(), layout.c_str());
 
     std::string rendererArgs = "--serve " + name + " --control-port " + controlPort;
-    if (!window.empty()) {
+    if (window.empty()) {
+        // Default: the renderer opens one borderless window per display and
+        // spans the scene across them (no window flags).
+    } else if (window == "windowed") {
+        rendererArgs += " --windowed";
+    } else if (window == "none") {
+        // vcam-only: no window at all; the scene exists only in the scene
+        // output the virtual camera consumes. -1 = run until stopped.
+        rendererArgs += " --headless -1";
+    } else {
         // "1280x720+0+0;1280x720+1280+0" -> repeated --window flags
         size_t start = 0;
         while (start < window.size()) {
@@ -240,8 +251,6 @@ int main(int argc, char** argv) {
             if (sep == std::string::npos) break;
             start = sep + 1;
         }
-    } else {
-        rendererArgs += " --window 1280x720+80+80";
     }
     if (!launch("vkrenderer.exe", rendererArgs, "renderer", true)) return 1;
     Sleep(2500); // let the service open its pipe before producers dial in

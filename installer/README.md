@@ -80,7 +80,8 @@ Details, measured instance paths, and the Teams Rooms analysis:
 name=vkrender          ; advertised name on the network
 pin=auto               ; auto | <digits> | off
 layout=presentation    ; presentation | two-cubes | single-cube | wall
-window=                ; empty = 1280x720+80+80; "WxH+X+Y;WxH+X+Y" spans displays
+window=                ; empty = fullscreen on every display; windowed = one window;
+                       ; none = no window (vcam-only); "WxH+X+Y;WxH+X+Y" places windows
 webrtc_port=8889
 virtual_camera=1
 vcam_mode=dshow        ; dshow | mf
