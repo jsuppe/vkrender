@@ -24,9 +24,12 @@ private:
         VkDeviceMemory memory = VK_NULL_HANDLE;
         void* data = nullptr;
         VkExtent2D extent{};
+        bool coherent = true;
         bool armed = false, pending = false;
     } frames_[2];
+    VkDevice device_ = VK_NULL_HANDLE;
     bool requested_ = false;
+    bool loggedType_ = false;
     std::vector<uint8_t> pixels_;
     uint32_t width_ = 0, height_ = 0;
     static void freeFrame(VkContext&, Readback&);

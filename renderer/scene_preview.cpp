@@ -24,10 +24,18 @@ void ScenePreview::record(VkContext& vk, unsigned slot, VkCommandBuffer cmd, VkI
         vkGetBufferMemoryRequirements(vk.device, f.buffer, &req);
         VkPhysicalDeviceMemoryProperties props{};
         vkGetPhysicalDeviceMemoryProperties(vk.phys, &props);
-        const VkMemoryPropertyFlags want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        // The CPU reads every byte, so cached memory comes first: reading
+        // uncached (write-combined) memory took about 33 ms per 1080p frame
+        // on an RTX 5090, the same stall the old queue-idle wait showed.
         uint32_t type = UINT32_MAX;
-        for (uint32_t i = 0; i < props.memoryTypeCount; ++i)
-            if ((req.memoryTypeBits & (1u << i)) && (props.memoryTypes[i].propertyFlags & want) == want) { type = i; break; }
+        const VkMemoryPropertyFlags prefs[] = {
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT};
+        for (VkMemoryPropertyFlags want : prefs) {
+            for (uint32_t i = 0; i < props.memoryTypeCount && type == UINT32_MAX; ++i)
+                if ((req.memoryTypeBits & (1u << i)) && (props.memoryTypes[i].propertyFlags & want) == want) type = i;
+            if (type != UINT32_MAX) break;
+        }
         VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
         ai.allocationSize = req.size;
         ai.memoryTypeIndex = type;
@@ -39,8 +47,17 @@ void ScenePreview::record(VkContext& vk, unsigned slot, VkCommandBuffer cmd, VkI
             freeFrame(vk, f);
             return;
         }
+        const VkMemoryPropertyFlags flags = props.memoryTypes[type].propertyFlags;
+        f.coherent = (flags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
+        if (!loggedType_) {
+            loggedType_ = true;
+            VKR_LOG("scene preview: readback in %s%s host memory",
+                    (flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) ? "cached" : "uncached",
+                    f.coherent ? "" : " non-coherent");
+        }
         f.extent = extent;
     }
+    device_ = vk.device;
     auto imageBarrier = [&](VkImageLayout from, VkImageLayout to) {
         VkImageMemoryBarrier2 b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2};
         b.srcStageMask = b.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
@@ -82,6 +99,12 @@ void ScenePreview::retire(unsigned slot) {
     auto& f = frames_[slot % 2];
     if (!f.pending) return;
     f.pending = false;
+    if (!f.coherent) {
+        VkMappedMemoryRange range{VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE};
+        range.memory = f.memory;
+        range.size = VK_WHOLE_SIZE;
+        vkInvalidateMappedMemoryRanges(device_, 1, &range);
+    }
     const size_t bytes = (size_t)f.extent.width * f.extent.height * 4;
     pixels_.resize(bytes);
     std::memcpy(pixels_.data(), f.data, bytes);
