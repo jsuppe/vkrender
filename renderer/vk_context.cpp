@@ -15,6 +15,18 @@ namespace vkr {
 
 namespace {
 
+#ifdef _WIN32
+// Fullscreen policy for window swapchains. Without it, NVIDIA's Windows driver
+// may take a window covering a whole monitor into exclusive (direct scanout)
+// presentation: the display then shows only our swapchain, and other windows
+// placed on top - the AirPlay PIN overlay - exist and are composed by DWM but
+// never reach the screen (seen with an Apple sender, 2026-12-07; the display
+// blinked back to composition when another process captured the screen).
+// VKR_FULLSCREEN_EXCLUSIVE=allow restores the driver's choice, for comparison.
+VkSurfaceFullScreenExclusiveInfoEXT g_fullscreenPolicy{VK_STRUCTURE_TYPE_SURFACE_FULL_SCREEN_EXCLUSIVE_INFO_EXT};
+bool g_fullscreenPolicyWanted = false;
+#endif
+
 // Interop extensions differ per OS: Windows imports D3D11 NT handles and
 // D3D fences; Linux imports dma-buf fds with explicit DRM format modifiers;
 // Android imports AHardwareBuffers. Linux/Android use the FOREIGN queue
@@ -118,6 +130,24 @@ bool VkContext::init(uint32_t width, uint32_t height, const char* title, bool he
         const char** glfwExts = glfwGetRequiredInstanceExtensions(&glfwExtCount);
         if (glfwExts) instExts.assign(glfwExts, glfwExts + glfwExtCount);
         else canDisplay = false; // loader has no surface support after all
+#endif
+#ifdef _WIN32
+        // VK_EXT_full_screen_exclusive (device) requires this instance extension.
+        const char* policy = std::getenv("VKR_FULLSCREEN_EXCLUSIVE");
+        if (!policy || strcmp(policy, "allow") != 0) {
+            uint32_t count = 0;
+            vkEnumerateInstanceExtensionProperties(nullptr, &count, nullptr);
+            std::vector<VkExtensionProperties> available(count);
+            vkEnumerateInstanceExtensionProperties(nullptr, &count, available.data());
+            for (const auto& e : available)
+                if (!strcmp(e.extensionName, VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME)) {
+                    instExts.push_back(VK_KHR_GET_SURFACE_CAPABILITIES_2_EXTENSION_NAME);
+                    g_fullscreenPolicyWanted = true;
+                    break;
+                }
+        } else {
+            VKR_LOG("renderer: VKR_FULLSCREEN_EXCLUSIVE=allow - fullscreen presentation left to the driver");
+        }
 #endif
     }
 
@@ -250,6 +280,26 @@ bool VkContext::init(uint32_t width, uint32_t height, const char* title, bool he
     std::vector<const char*> devExts(kDeviceExtensions,
                                      kDeviceExtensions + sizeof(kDeviceExtensions) / sizeof(char*));
     if (!headless || canDisplay) devExts.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+#ifdef _WIN32
+    if ((!headless || canDisplay) && g_fullscreenPolicyWanted) {
+        uint32_t count = 0;
+        vkEnumerateDeviceExtensionProperties(phys, nullptr, &count, nullptr);
+        std::vector<VkExtensionProperties> available(count);
+        vkEnumerateDeviceExtensionProperties(phys, nullptr, &count, available.data());
+        bool found = false;
+        for (const auto& e : available)
+            if (!strcmp(e.extensionName, VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME)) found = true;
+        if (found) {
+            devExts.push_back(VK_EXT_FULL_SCREEN_EXCLUSIVE_EXTENSION_NAME);
+            g_fullscreenPolicy.fullScreenExclusive = VK_FULL_SCREEN_EXCLUSIVE_DISALLOWED_EXT;
+            swapchainPNext = &g_fullscreenPolicy;
+            VKR_LOG("renderer: fullscreen exclusive presentation disallowed (windows on top stay visible)");
+        } else {
+            VKR_WARN("renderer: VK_EXT_full_screen_exclusive unavailable - the driver may present "
+                     "fullscreen windows exclusively and hide windows on top (PIN overlay)");
+        }
+    }
+#endif
 #ifndef _WIN32
     {
         uint32_t count=0;vkEnumerateDeviceExtensionProperties(phys,nullptr,&count,nullptr);
@@ -415,6 +465,7 @@ bool VkContext::createSwapchain() {
     if (caps.maxImageCount && imageCount > caps.maxImageCount) imageCount = caps.maxImageCount;
 
     VkSwapchainCreateInfoKHR sci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
+    sci.pNext = swapchainPNext;
     sci.surface = surface;
     sci.minImageCount = imageCount;
     sci.imageFormat = chosen.format;

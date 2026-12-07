@@ -53,6 +53,10 @@ public:
     // for specific display times, giving exact video cadence.
     bool hasDisplayTiming = false;
     bool hasSyncFd = false;
+    // Windows: chain into every window swapchain's create info (nullptr when
+    // not available). Keeps fullscreen windows composed by DWM, so on-top
+    // windows from other processes - the AirPlay PIN overlay - stay visible.
+    const void* swapchainPNext = nullptr;
     bool hasExternalResolve = false;
     bool nullExternalResolveAttachment = false;
 
