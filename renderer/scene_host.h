@@ -28,6 +28,7 @@
 
 #include "gpu_trace.h"
 #include "portable_output.h"
+#include "scene_preview.h"
 #include <cstdint>
 #include <string>
 #include <thread>
@@ -154,9 +155,11 @@ public:
     SceneLayout layout() const { return layout_; }
     void setPaused(bool p) { paused_ = p; }
     bool paused() const { return paused_; }
-    void requestPreview() { previewRequested_=true; }
-    bool takePreview(std::vector<uint8_t>& pixels) {
-        pixels.swap(previewPixels_);previewPixels_.clear();return !pixels.empty();
+    // The preview is copied in the frame's own command buffer and collected
+    // once that frame's fence completes, so it never waits for the GPU.
+    void requestPreview() { preview_.request(); }
+    bool takePreview(std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height) {
+        return preview_.take(pixels, width, height);
     }
     void forgetStream(uint64_t id) {
         motion_.forget(id);
@@ -276,11 +279,11 @@ private:
     int64_t recordNs_ = 0;  // command buffer recording
     int64_t submitNs_ = 0;  // vkQueueSubmit
     int64_t presentNs_ = 0; // vkQueuePresentKHR
+    int64_t maxFrameNs_ = 0; // longest single frame in the window
 
     // Snapshot control (P key, or VKR_SNAPSHOT_SECONDS for periodic dumps):
     // writes each window's last presented frame to scene-w<N>.ppm.
-    bool previewRequested_ = false;
-    std::vector<uint8_t> previewPixels_;
+    ScenePreview preview_;
     bool snapshotRequested_ = false;
     double snapshotEvery_ = 0.0;
     int64_t lastSnapshotNs_ = 0;

@@ -1317,7 +1317,8 @@ int runWaylandCompositor(const WaylandOptions& options) {
             control.publish(snap);
             host.setPanelSnapshot(snap);
             std::vector<uint8_t> bgra;
-            if(host.takePreview(bgra))control.publishPreview(bgra.data(),vk.swapExtent.width,vk.swapExtent.height);
+            uint32_t previewW=0,previewH=0;
+            if(host.takePreview(bgra,previewW,previewH))control.publishPreview(bgra.data(),previewW,previewH);
         }
         ++ctx.frameCounter;
         for(auto& slot:flSlots)while(!slot.retire.empty() && slot.retire.front().first<=ctx.frameCounter) {

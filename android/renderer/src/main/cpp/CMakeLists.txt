@@ -44,6 +44,7 @@ add_library(vkrender_renderer SHARED
     ${REPO}/renderer/video_pass.cpp
     ${REPO}/renderer/background_pass.cpp
     ${REPO}/renderer/portable_output.cpp
+    ${REPO}/renderer/scene_preview.cpp
     ${REPO}/renderer/gpu_output.cpp
     ${REPO}/renderer/android_displays.cpp
     ${REPO}/renderer/android_preview.cpp

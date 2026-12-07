@@ -724,6 +724,7 @@ bool SceneHost::frame(VkContext& vk, ExternalVideoPool& pool, VideoPass& pass, b
     if (f.testRelease.joinable()) f.testRelease.join();
     f.gpuTrace.prepare(vk);
     portableOutput_.retire(vk,(frameIndex_-1)%kFramesInFlight);
+    preview_.retire((frameIndex_-1)%kFramesInFlight);
     const int64_t tAfterFence = kTiming ? nowNs() : 0;
 
     // Acquire every window's image. Headless: window 0 is the offscreen
@@ -835,6 +836,9 @@ bool SceneHost::frame(VkContext& vk, ExternalVideoPool& pool, VideoPass& pass, b
 
         if(w==0)portableOutput_.record(vk,(frameIndex_-1)%kFramesInFlight,f.cmd,image,extent,
             vk.swapFormat,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,nowNs());
+        // Before the panel, like the feeds: the preview shows the scene.
+        if(w==0)preview_.record(vk,(frameIndex_-1)%kFramesInFlight,f.cmd,image,extent,
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
         // M24: consumer-view deliveries - blit window 0's rendered scene
         // (scaled) into each consumer's shared ring texture before the final
         // present transition.
@@ -994,14 +998,8 @@ bool SceneHost::frame(VkContext& vk, ExternalVideoPool& pool, VideoPass& pass, b
     traceFrames("av.frame_render_submit", sampledTraceFrames, 0, f.traceSubmission);
     f.gpuTrace.submitted(frameIndex_-1);
     portableOutput_.submitted((frameIndex_-1)%kFramesInFlight);
+    preview_.submitted((frameIndex_-1)%kFramesInFlight);
     const int64_t tAfterSubmit = kTiming ? nowNs() : 0;
-    // Read while the swapchain image is still acquired, before presenting it.
-    // A post-present read is not valid without another WSI acquire.
-    if(previewRequested_) {
-        previewRequested_=false;
-        vkrReadImage(vk,cmdPool_,vk.swapImages[imageIndex[0]],vk.swapExtent,
-            vk.headless?VK_IMAGE_LAYOUT_GENERAL:VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,previewPixels_);
-    }
 
     if (windowCount > firstChain) {
         std::vector<VkSwapchainKHR> chains;
@@ -1048,6 +1046,7 @@ bool SceneHost::frame(VkContext& vk, ExternalVideoPool& pool, VideoPass& pass, b
         recordNs_ += tAfterRecord - tAfterAcquire;
         submitNs_ += tAfterSubmit - tAfterRecord;
         presentNs_ += tEnd - tAfterSubmit;
+        maxFrameNs_ = std::max(maxFrameNs_, tEnd - tFrameStart);
     }
     if (nowNs() - rateWindowStart_ > 5000000000ll) {
         VKR_LOG("scene: %llu frames in 5s (%s, %zu/%zu streams in scene, %zu windows)",
@@ -1059,11 +1058,11 @@ bool SceneHost::frame(VkContext& vk, ExternalVideoPool& pool, VideoPass& pass, b
             //          (under FIFO this is where vsync pacing shows up)
             // record = our own CPU work: recording, submit, present call
             VKR_LOG("scene-timing: per frame avg fence=%.1f acquire=%.1f record=%.1f "
-                    "submit=%.1f present=%.1f (ms)",
+                    "submit=%.1f present=%.1f, longest frame %.1f (ms)",
                     (double)fenceNs_ / renders_ * 1e-6, (double)acquireNs_ / renders_ * 1e-6,
                     (double)recordNs_ / renders_ * 1e-6, (double)submitNs_ / renders_ * 1e-6,
-                    (double)presentNs_ / renders_ * 1e-6);
-            fenceNs_ = acquireNs_ = recordNs_ = submitNs_ = presentNs_ = 0;
+                    (double)presentNs_ / renders_ * 1e-6, (double)maxFrameNs_ * 1e-6);
+            fenceNs_ = acquireNs_ = recordNs_ = submitNs_ = presentNs_ = maxFrameNs_ = 0;
         }
         renders_ = 0;
         rateWindowStart_ = nowNs();
@@ -1100,6 +1099,7 @@ void SceneHost::destroy(VkContext& vk) {
         }
     }
     portableOutput_.destroy(vk);
+    preview_.destroy(vk);
     for (auto& sems : presentSems_)
         for (auto sem : sems) if (sem) vkDestroySemaphore(vk.device, sem, nullptr);
     presentSems_.clear();
