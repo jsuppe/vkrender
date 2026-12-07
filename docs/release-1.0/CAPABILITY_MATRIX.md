@@ -79,7 +79,9 @@ M25 (Windows presentation appliance):
    were force-stopped, the renderer kept 2 streams at 0 adoptions until it was
    restarted. The renderer already supports owner-tracked Surfaces
    (`acquireInputSurfaceWithOwner`, `StreamOwners`), which release on Binder death;
-   the receivers should use them.
+   the receivers should use them. **Fixed after R1 (2026-12-06):** the receivers
+   now take owner-tracked Surfaces; a force-stopped receiver's streams are released
+   ([results](../ANDROID_SURFACE_LIFECYCLE.md#bundled-receivers-2026-12-06)).
 2. **The web front door needs its payload (R2).** `vkr_web` refuses to start without
    `webroot`; the installer compiles without it and ships a `vkr_web` that cannot
    start. The installer should fail, not skip, when the web component is selected

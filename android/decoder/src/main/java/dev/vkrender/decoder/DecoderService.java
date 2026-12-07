@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.pm.ServiceInfo;
+import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
@@ -34,6 +35,10 @@ public class DecoderService extends Service {
     private static final String CHANNEL_ID = "vkrender.decoder";
     private static final String RENDERER_PACKAGE = "dev.vkrender.renderer";
     private static final String RENDERER_SERVICE = "dev.vkrender.renderer.RendererService";
+    /** Owner token for our renderer Surfaces. It lives as long as this
+     * process, so if the receiver is killed the renderer sees the Binder die
+     * and releases our streams instead of leaving a frozen tile. */
+    private final IBinder owner = new Binder();
 
     /** Runs one decode session into the surface; returns when it is unusable. */
     private native void nativeRunSession(String url, Surface surface);
@@ -85,11 +90,11 @@ public class DecoderService extends Service {
                     // Drop any stale stream from a previous session of ours
                     // first: a dead producer's imported buffers would otherwise
                     // accumulate in the renderer across our restarts.
-                    renderer.releaseInputSurface();
-                    Surface s = renderer.acquireInputSurface();
+                    renderer.releaseInputSurfaceWithOwner(0, owner);
+                    Surface s = renderer.acquireInputSurfaceWithOwner(0, owner);
                     if (s != null) result.offer(s);
                 } catch (Exception e) {
-                    Log.w(TAG, "acquireInputSurface failed: " + e);
+                    Log.w(TAG, "acquireInputSurfaceWithOwner failed: " + e);
                 }
             }
 

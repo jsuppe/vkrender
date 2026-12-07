@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.os.Binder;
 import android.os.Build;
 import android.os.IBinder;
 import android.util.Log;
@@ -26,7 +27,7 @@ import dev.vkrender.IVkRendererService;
 
 /**
  * M27: RTSP receiver client app. Binds the renderer and holds up to
- * MAX_SOURCES slot Surfaces (acquireInputSurfaceSlot) - one per camera. The
+ * MAX_SOURCES slot Surfaces (acquireInputSurfaceWithOwner) - one per camera. The
  * native side (rtsp_room) owns one rtspsrc pipeline per URL and calls back up
  * here for a slot Surface per source, so each camera lands on its own cube
  * face.
@@ -52,6 +53,10 @@ public class RtspService extends Service {
     private static final String CHANNEL_ID = "vkrender.rtsp";
     private static final String RENDERER_PACKAGE = "dev.vkrender.renderer";
     private static final String RENDERER_SERVICE = "dev.vkrender.renderer.RendererService";
+    /** Owner token for our renderer Surfaces. It lives as long as this
+     * process, so if the receiver is killed the renderer sees the Binder die
+     * and releases our streams instead of leaving a frozen tile. */
+    private final IBinder owner = new Binder();
     private static final String PREFS = "vkrender.rtsp";
     private static final String PREF_URLS = "urls";
     private static final int CONTROL_PORT = 8890;
@@ -179,14 +184,14 @@ public class RtspService extends Service {
         }
         if (slot < 0) return null;
         try {
-            Surface s = r.acquireInputSurfaceSlot(slot);
+            Surface s = r.acquireInputSurfaceWithOwner(slot, owner);
             if (s == null) return null;
             slotUsed[slot] = true;
             sourceSlots.put(sourceId, slot);
             Log.i(TAG, "rtsp: source " + sourceId + " -> renderer slot " + slot);
             return s;
         } catch (Exception e) {
-            Log.w(TAG, "rtsp: acquireInputSurfaceSlot failed: " + e);
+            Log.w(TAG, "rtsp: acquireInputSurfaceWithOwner failed: " + e);
             return null;
         }
     }
@@ -199,9 +204,9 @@ public class RtspService extends Service {
         IVkRendererService r = renderer;
         if (r == null) return;
         try {
-            r.releaseInputSurfaceSlot(slot);
+            r.releaseInputSurfaceWithOwner(slot, owner);
         } catch (Exception e) {
-            Log.w(TAG, "rtsp: releaseInputSurfaceSlot failed: " + e);
+            Log.w(TAG, "rtsp: releaseInputSurfaceWithOwner failed: " + e);
         }
     }
 

@@ -17,7 +17,31 @@ The owner token is a lifetime signal, not an authorization credential.
 Legacy acquire relinquishes token tracking for that slot and returns its existing
 reader. Legacy release remains unconditional for the calling UID/slot. Legacy
 clients therefore still require explicit release; crash detection is not promised
-for clients that have not opted in. No client applications are automatically migrated.
+for clients that have not opted in. The legacy methods do not migrate clients
+automatically; the bundled receivers opted in on 2026-12-06 (below).
+
+## Bundled receivers (2026-12-06)
+
+The AirPlay, WebRTC, RTSP and decoder APKs take every renderer Surface with
+`acquireInputSurfaceWithOwner` and release it with `releaseInputSurfaceWithOwner`.
+Each service holds one `Binder` for the life of its process, shared by all of
+its slots (leases are per UID and slot). Before this change, a force-stopped
+receiver left its streams in the renderer, frozen at their last frame, until the
+renderer restarted (found in the 1.0 R1 inventory).
+
+TCL 8483A tablet (Android 15, Mali-G52 MC2), FrameLink `v1.0.0`; the
+renderer's 5-second stats line, 12 s after each action:
+
+| Case | Live | After |
+|---|---|---|
+| RTSP (local server) and WebRTC (WHIP over Wi-Fi), both force-stopped | 2 streams | 0 streams, same renderer process |
+| AirPlay (advertising, no sender), force-stopped | 1 stream | 0 streams |
+| decoder (RTSP), force-stopped | 1 stream | 0 streams |
+| RTSP source removed with `DELETE /sources/1`, receiver kept running | 1 stream | 0 streams |
+
+Each receiver still releases its stream explicitly when a source or presenter
+leaves. Death tracking covers the cases where it cannot: a kill, a crash, or
+the low-memory killer.
 
 Native release detaches the active reader on the render thread. Reacquire can
 then allocate a new reader while the previous generation's last image remains
