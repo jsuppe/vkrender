@@ -673,6 +673,11 @@ Productize the Windows receiver stack:
   Flutter sender prompts and retries). **Miracast**: the protocol's own
   `PinDisplayRequired` flow. **AirPlay** (in vkrender-airplay): `pw=true`
   advertised → Apple's `pair-pin` exchange → `display_pin` → same overlay.
+  **Update 2026-12-06:** (1) and (3) were fixed on 2026-08-09 in
+  vkrender-airplay `75b7c88`, after this note was written; the 1.0 work (R3)
+  fixed the remaining crash paths and the overlay, and checks them without an
+  Apple device. A live check with an Apple device is still open
+  ([release plan](docs/release-1.0/PLAN.md)). The original note follows.
   **NOT done, despite the note this line used to carry.** Only the TXT-record
   advertisement had ever been checked, from another mDNS stack; the first run
   against a real iPad (2026-08-09) found the flow unusable end to end:

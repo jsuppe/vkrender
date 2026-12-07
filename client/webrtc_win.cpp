@@ -9,6 +9,7 @@
 // changes.
 //
 //   vkr_webrtc [pipe] [port] [name] [maxPresenters]
+//   vkr_webrtc --pin-overlay-test     (the PIN window alone, no sender)
 //
 // It advertises itself over mDNS as `_vkrender-whip._tcp` (TXT path=/whip/
 // endpoint) so the Flutter sender discovers it with no manual address entry.
@@ -28,6 +29,8 @@
 #define GST_USE_UNSTABLE_API
 #include <gst/app/gstappsink.h>
 #include <gst/gst.h>
+
+#include "pin_overlay.h"
 
 #include <atomic>
 #include <cstdio>
@@ -189,6 +192,7 @@ void onTrackClosed(void* handle, unsigned sessionId, void*) {
 
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
+    if (argc > 1 && !strcmp(argv[1], "--pin-overlay-test")) return vkr::pinOverlaySelfTest() ? 1 : 0;
     g_pipe = argc > 1 ? argv[1] : "vkrender";
     int port = argc > 2 ? atoi(argv[2]) : 8889;
     const char* name = argc > 3 ? argv[3] : "vkrender";

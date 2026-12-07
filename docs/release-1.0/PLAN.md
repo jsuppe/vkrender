@@ -60,6 +60,12 @@ Results: [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) (2026-12-06).
 ## R3 — Receivers work with real senders, on every platform where they exist
 
 - [ ] AirPlay PIN pairing (M25): fix the three defects found on 2026-08-09: a fixed `VKR_PIN` is ignored; the overlay window never appears; a wrong PIN crashes the receiver and drops its mDNS advertisement.
+  - Code side done 2026-12-06. The fixed PIN and the first wrong-PIN crash were already fixed on 2026-08-09 (vkrender-airplay `75b7c88`); the record was never updated. vkrender-airplay `fix/pin-hardening` fixes the rest:
+    - a second wrong PIN on one connection crashed the receiver (NULL SRP state; reproduced on `585a10f`);
+    - a long proof overflowed a stack buffer, and short step-3 fields were over-read;
+    - the overlay's thread could `std::terminate`, a re-shown overlay could sit under the topmost fullscreen scene, and a receiver off the interactive desktop now says nobody can see the PIN (the likely cause of "never appears").
+  - Checked without an Apple device by `tools/pin_protocol_test.py` (a real SRP client: the right PIN is accepted, wrong and malformed requests get 470, and the receiver survives each) and `--pin-overlay-test`. vkrender's own overlay copy (WHIP, Miracast) got the same overlay fixes.
+  - **Still to do:** the live check with an Apple device, and the overlay seen on the interactive desktop.
 - [ ] Linux AirPlay: if the M17 path works, qualify it; if not, build a FrameLink producer for it. Where it lives (vkrender-airplay keeps GPLv3 code out of vkrender) is Jon's decision.
 - [ ] Live cast from a real sender for each receiver on each platform: AirPlay (Apple device), WHIP (the Flutter sender), Miracast (a Miracast source), RTSP (a local server and a camera).
 - [ ] vkrender-airplay CPU decode path rerun (not run at the 1.0.0 pin).
