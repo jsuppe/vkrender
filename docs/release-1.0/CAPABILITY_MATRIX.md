@@ -45,7 +45,7 @@ Test hosts: the Windows RTX 5090 test host; the Linux test host (RTX 3090); a TC
 | Installer (Inno Setup) | **Tested** compile: `vkrender-setup-0.28.0.exe` (3.0 MB), not published. It silently omits the web payload (`skipifsourcedoesntexist`), so the installed `vkr_web` would fail like the row above |
 | Multi-display spanning, display outputs | **Untested** at this pin (one monitor on the test host) |
 | Flutter WHIP sender (`sender/`) | CI 15/15 (hosted) |
-| `vkdecoder` (to be retired, R4) | Builds on Windows and Linux |
+| `vkdecoder` | Retired after R1 (R4, 2026-12-06) |
 | Android `decoder` and `wall` APKs | `decoder`: CI build. `wall` (M30 spanning demo): built by `assembleDebug` |
 
 ## M24 and M25 re-checked item by item

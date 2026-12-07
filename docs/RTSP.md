@@ -4,22 +4,22 @@ Pull streams from RTSP servers — IP cameras, hardware encoders, mediamtx,
 anything that speaks RTSP — into the scene as ordinary presentation streams,
 alongside AirPlay / Miracast / WHIP presenters.
 
-## Why this is a new receiver and not `vkdecoder`
+## Why this replaced `vkdecoder`
 
-The repo has done RTSP since M1: `vkdecoder` pulls RTSP, decodes on the GPU
-and hands frames to the renderer. It **cannot** participate in the scene,
-because it predates the multi-producer architecture and has the IPC inverted:
+The repo has done RTSP since M1: `vkdecoder` pulled RTSP, decoded on the GPU
+and handed frames to the renderer. It **could not** participate in the scene,
+because it predated the multi-producer architecture and had the IPC inverted:
 
-| | `vkdecoder` (M1–M5) | `vkr_rtsp` (M27) |
+| | `vkdecoder` (M1–M5, retired for 1.0) | `vkr_rtsp` (M27) |
 |---|---|---|
 | IPC direction | *decoder* listens, renderer dials in | connects **to** the renderer service |
 | Streams | one, fills the window | N, one presentation slot each |
 | Reconnect | RTSP only | RTSP **and** renderer |
 | Sources | one URL, fixed at launch | added/removed at runtime |
 
-`vkdecoder` is still the right tool for the original single-stream zero-copy
-pipeline (it keeps decoded frames in GPU memory end to end). `vkr_rtsp` is the
-appliance path.
+`vkdecoder` and its pipe protocol were retired for vkrender 1.0 (last revision
+`7a72cff`); `vkr_rtsp` is the RTSP path on Windows and Linux, and the `rtsp`
+APK on Android.
 
 ## The one thing that makes RTSP different
 

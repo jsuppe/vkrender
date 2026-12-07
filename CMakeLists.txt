@@ -111,29 +111,14 @@ if(WIN32)
         gobject-2.0.lib glib-2.0.lib)
 else()
     find_package(PkgConfig REQUIRED)
-    # M9: GStreamer end-to-end decode pipeline (rtspsrc -> decodebin3 -> va
-    # decoders); libva stays for the surface export call.
     pkg_check_modules(GST REQUIRED IMPORTED_TARGET
-        gstreamer-1.0>=1.22 gstreamer-app-1.0 gstreamer-video-1.0 gstreamer-va-1.0)
-    pkg_check_modules(LIBVA REQUIRED IMPORTED_TARGET libva>=1.16 libva-drm)
+        gstreamer-1.0>=1.22 gstreamer-app-1.0 gstreamer-video-1.0)
 endif()
 
 # --- common ------------------------------------------------------------------
-add_library(vkr_common STATIC
-    $<$<BOOL:${WIN32}>:common/ipc_win32.cpp>
-    $<$<NOT:$<BOOL:${WIN32}>>:common/ipc_posix.cpp>)
-target_include_directories(vkr_common PUBLIC common)
-
-# --- decoder -----------------------------------------------------------------
-add_executable(vkdecoder decoder/main.cpp)
-target_link_libraries(vkdecoder PRIVATE vkr_common)
-if(WIN32)
-    target_sources(vkdecoder PRIVATE decoder/gst_d3d11_decoder.cpp)
-    target_link_libraries(vkdecoder PRIVATE GStreamer::win d3d11 dxgi)
-else()
-    target_sources(vkdecoder PRIVATE decoder/gst_va_decoder.cpp)
-    target_link_libraries(vkdecoder PRIVATE PkgConfig::GST PkgConfig::LIBVA)
-endif()
+# Header-only shared types (protocol.h: pool/surface descriptors; log.h).
+add_library(vkr_common INTERFACE)
+target_include_directories(vkr_common INTERFACE common)
 
 # --- shader compilation ------------------------------------------------------
 set(VKR_SHADERS
@@ -372,9 +357,6 @@ add_custom_command(TARGET vkrenderer POST_BUILD
 # --- tests -------------------------------------------------------------------
 if(NOT WIN32)
     enable_testing()
-    add_executable(vkr_ipc_test test/ipc_test.cpp)
-    target_link_libraries(vkr_ipc_test PRIVATE vkr_common)
-    add_test(NAME ipc COMMAND vkr_ipc_test)
 endif()
 
 if(WIN32)
