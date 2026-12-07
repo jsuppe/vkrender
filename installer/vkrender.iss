@@ -359,9 +359,11 @@ begin
   ConfigPage.Add('Require a PIN before a sender may present');
   ConfigPage.Add('Use a fixed PIN instead of a new code per connection');
   ConfigPage.Add('Headless: no scene window - the composite exists only in the virtual camera');
+  ConfigPage.Add('Show the scene in one window instead of fullscreen on every display');
   ConfigPage.Values[0] := True;
   ConfigPage.Values[1] := False;
   ConfigPage.Values[2] := False;
+  ConfigPage.Values[3] := False;
 
   PinPage := CreateInputQueryPage(ConfigPage.ID,
     'Fixed PIN', 'Choose the PIN senders must enter',
@@ -480,9 +482,12 @@ begin
   SetIniString('appliance', 'pin', Pin, Ini);
   SetIniString('appliance', 'layout', 'presentation', Ini);
   // M41: window=none is the vcam-only appliance - the scene renders
-  // offscreen and the virtual camera is the sole output.
+  // offscreen and the virtual camera is the sole output. Empty (the default)
+  // is fullscreen across every display; windowed is one normal window.
   if ConfigPage.Values[2] then
     SetIniString('appliance', 'window', 'none', Ini)
+  else if ConfigPage.Values[3] then
+    SetIniString('appliance', 'window', 'windowed', Ini)
   else
     SetIniString('appliance', 'window', '', Ini);
   SetIniString('appliance', 'webrtc_port', '8889', Ini);
