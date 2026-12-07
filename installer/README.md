@@ -17,8 +17,16 @@ without it CMake skips the camera and those installer entries fail.
 
 The AirPlay receiver comes from the sibling
 [vkrender-airplay](https://github.com/jsuppe/vkrender-airplay) checkout
-(`..\vkrender-airplay\build\Release\vkr_airplay.exe`); its file entry is
-`skipifsourcedoesntexist`, so the installer still builds without it.
+(`..\vkrender-airplay\build\Release\vkr_airplay.exe`), and the web front door
+needs its payload staged by `scripts\build_web_payload.ps1` (which needs Flutter)
+in `installer\payload\webroot`. If either is missing, ISCC stops with an error
+rather than building an installer that offers the component and installs
+nothing for it. To build without one on purpose, leave it out explicitly; it is
+then not offered, and `vkrender.ini` turns it off:
+
+```bash
+"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" /DNoWeb /DNoAirplay installer\vkrender.iss
+```
 
 ## What it installs
 
