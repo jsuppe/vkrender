@@ -1,5 +1,11 @@
 # Linux backend — VAAPI + dma-buf zero-copy
 
+> **Status (2026-12-06):** §1–7 describe `vkdecoder`, the original VAAPI decoder
+> process, which was retired for vkrender 1.0 (last revision `7a72cff`). They are
+> kept for the dma-buf import, modifier and synchronization notes, which the
+> Wayland compositor's dma-buf path still relies on. The current Linux front door
+> is the Wayland compositor (§8); RTSP is `vkr_rtsp` ([RTSP.md](RTSP.md)).
+
 This document covers the Linux implementation in exhaustive detail: how the
 zero-copy path works, exactly what to install on which hardware, how to build,
 how to verify the pipeline end-to-end (including on a headless box over SSH),

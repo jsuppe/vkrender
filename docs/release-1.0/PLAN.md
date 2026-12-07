@@ -70,8 +70,8 @@ Results: [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) (2026-12-06).
 ## R4 — Renderer quality and cleanup
 
 - [ ] Scene preview reads must not stall the render loop (with a preview every 150 ms, 290–299 of 300 frames were acquired; found in PR #25).
-- [ ] Retire `vkdecoder`: remove the executable, the legacy pipe protocol path in `renderer/main.cpp` and the decoder sources only it uses (`gst_d3d11_decoder`, `gst_va_decoder`), plus `d3d11va_decoder.cpp` and `mediacodec_decoder.cpp`, which are no longer built. Keep `gst_surface_decoder` (the Android decoder APK uses it). Update the README and docs.
-- [ ] Then close issues #1, #2, #3, #4 and #8 as obsolete (R0). #6's remaining part (release fences via `AImage_deleteAsync`) is in `mediacodec_decoder.cpp`, so its fate is Jon's decision at that point.
+- [x] Retire `vkdecoder` (2026-12-06): removed the executable, the legacy pipe client in `renderer/main.cpp` (`vkrenderer` without `--serve`/`--wayland` now exits with a message), the pipe IPC (`common/ipc*`, `vkr_ipc_test`), the decoder sources only it used, and the unbuilt ones (`d3d11va`, `mediacodec`, `vaapi`, `surface_decoder`). `protocol.h` keeps only the descriptor types the importers use. Linux no longer needs libva. Kept `gst_surface_decoder` (the Android decoder APK). README, LINUX.md and RTSP.md updated.
+- [ ] Then close issues #1, #2, #3, #4 and #8 as obsolete (R0). #6 stays open: its remaining part (release fences via `AImage_deleteAsync`) is in the renderer's `AImageReader` path (`renderer/android_main.cpp`), not in the decoder.
 - [ ] Android A/V test producer that keeps real time at 1080p and BGRA 720p60 (test tooling).
 
 ## R5 — Qualification (FrameLink's gates)

@@ -52,7 +52,7 @@ jobs:
             ninja-build \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             libgstreamer-plugins-bad1.0-dev \
-            libva-dev libdrm-dev libgbm-dev \
+            libdrm-dev libgbm-dev \
             xorg-dev libwayland-dev libwayland-bin libxkbcommon-dev wayland-protocols
 
       - name: Cache GStreamer MSIs (Windows)
@@ -101,9 +101,9 @@ jobs:
       - name: Build
         run: cmake --build --preset ci
 
-      # No GPU on CI runners; the IPC/control/scheduling tests are the runnable
-      # part. Tests a platform does not register (ipc and the short-write
-      # wrapper are Unix-only) are simply absent there.
+      # No GPU on CI runners; the control/scheduling tests are the runnable
+      # part. Tests a platform does not register (the short-write wrapper is
+      # Unix-only) are simply absent there.
       - name: Test
         timeout-minutes: 5
         run: ctest --preset ci

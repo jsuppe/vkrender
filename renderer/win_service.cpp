@@ -48,7 +48,7 @@
 
 #include "dump_util.h"
 #include "external_video_image.h"
-#include "ipc.h"
+#include "protocol.h"
 #include "log.h"
 #include "scene_host.h"
 #include "video_pass.h"

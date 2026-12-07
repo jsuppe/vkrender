@@ -15,72 +15,22 @@ camera. Streams arrive through FrameLink as zero-copy GPU frames.
 | Virtual camera | [framecam](https://github.com/jsuppe/framecam) consumes the scene output and registers a Windows camera |
 | Control | HTTP API, the moderator console `vkr_web` ([docs/MODERATOR.md](docs/MODERATOR.md)) and an on-screen panel |
 | Appliance | `vkr_appliance` launcher and an installer ([installer/README.md](installer/README.md)) |
-| `vkdecoder` | The original two-process RTSP pipeline, below |
 
 Current status, milestones and open items: [ROADMAP.md](ROADMAP.md).
 
-## The original two-process RTSP → Vulkan pipeline
+## History: the original two-process pipeline
 
-Two cooperating processes that share decoded video frames through GPU memory,
-with **zero copies between processes**: the texture the decoder writes is the
-exact same GPU allocation the renderer samples. Runs on **Windows**
-(D3D11VA → NT-handle sharing), **Linux** (VAAPI → dma-buf sharing — the
-renderer samples the decoder's decode surfaces directly, no conversion pass
-at all), and **Android** (MediaCodec → AHardwareBuffer sharing between an
-activity and a service in separate processes). Platform deep-dives:
-[docs/LINUX.md](docs/LINUX.md) · [docs/ANDROID.md](docs/ANDROID.md).
-
-All decode pipelines are built on **GStreamer** (M9); the decode element
-itself stays platform-native (D3D11 decoders, VA-API, MediaCodec).
-
-```
-┌────────── vkdecoder ─────────────┐         ┌────────── vkrenderer ────────────┐
-│ GStreamer rtspsrc → decodebin3   │         │ GLFW + Vulkan 1.3 (volk)         │
-│  → d3d11 decoders (our device)   │  named  │ VkImage imported from NT handle  │
-│ VideoProcessorBlt:               │  pipe   │ (VK_KHR_external_memory_win32,   │
-│   decode surface → shared BGRA   │ ──────► │  D3D11_TEXTURE, dedicated alloc) │
-│   texture ring (default 4 slots) │         │ Timeline-semaphore sync          │
-│ Shared D3D11 fences (x2)         │         │ (imported D3D11 fences)          │
-└──────────────────────────────────┘         └──────────────────────────────────┘
-```
-
-Deep dive: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Plans: [ROADMAP.md](ROADMAP.md)
-
-- **Textures**: ring of `B8G8R8A8_UNORM` textures created with
-  `D3D11_RESOURCE_MISC_SHARED | SHARED_NTHANDLE`, exported via
-  `IDXGIResource1::CreateSharedHandle`, duplicated once into the renderer
-  process, imported with `VkImportMemoryWin32HandleInfoKHR` +
-  `VkMemoryDedicatedAllocateInfo`.
-- **Sync**: two shared `ID3D11Fence` objects imported into Vulkan as timeline
-  semaphores (`VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_D3D12_FENCE_BIT`).
-  `frameReady` is signaled by the decoder after each blit; `frameConsumed` is
-  signaled by the renderer to release older slots. Monotonic 64-bit values,
-  no keyed mutex, no CPU waits in the render loop.
-- **Protocol** ([common/protocol.h](common/protocol.h)): `Hello` (renderer pid +
-  Vulkan device LUID, which drives the decoder's adapter choice), `PoolDesc`
-  (handles + geometry + colorimetry), `FrameReady { slot, fenceValue, pts }`,
-  `StreamReset`. Transport is a named pipe; the message layer is
-  platform-agnostic and carries dma-buf plane layouts for a future Linux
-  (VAAPI) backend.
-
-## Why BGRA and not NV12?
-
-Sharing the NV12 texture directly and sampling it in Vulkan (via
-`VkSamplerYcbcrConversion` or plane views) **does not work on current NVIDIA
-Windows drivers** (tested: RTX 5090, driver 596.36): the imported image's
-luma plane reads correctly, but the driver's computed plane-1 (chroma) offset
-does not match the D3D11 NV12 allocation layout — chroma reads return garbage
-and GPU-fault the device (`VK_ERROR_DEVICE_LOST`). Win32 external memory has
-no equivalent of DRM format modifiers to describe plane layouts explicitly.
-
-So the decoder does the NV12→BGRA conversion with the fixed-function D3D11
-VideoProcessor (`VideoProcessorBlt`, which also handles BT.601/709 and range,
-and crops coded size → display size). This replaces the GPU copy that would
-otherwise be needed to get frames out of the decoder's DPB array texture, so
-the pipeline still performs exactly **one** GPU operation per frame in the
-decoder and **zero** copies between processes. On Linux, VAAPI dma-buf export
-carries explicit plane layouts, so the NV12 path (already implemented in the
-renderer) should work there.
+vkrender began (M1–M12) as two processes, `vkdecoder` and `vkrenderer`, that
+shared decoded RTSP frames through GPU memory over a private named-pipe / Unix
+socket protocol: D3D11 decoders and NT-handle sharing on Windows, VAAPI and
+dma-buf on Linux. On Windows the decoder converted to BGRA with the D3D11
+VideoProcessor, because NVIDIA's Vulkan import of shared D3D11 NV12 textures
+reads the wrong chroma plane. The compositor, the receivers and FrameLink grew
+out of it. `vkdecoder` and its protocol were retired for 1.0: `vkr_rtsp` is the
+RTSP receiver now, and the Android decoder APK keeps its own GStreamer
+MediaCodec path. The last revision with `vkdecoder` is `7a72cff`; its design
+is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
+[docs/LINUX.md](docs/LINUX.md) §1–7.
 
 ## Build
 
@@ -123,13 +73,13 @@ cmake --build --preset ci
 ctest --preset ci
 ```
 
-**Linux** (GStreamer ≥ 1.22 + libva from the distro; full details, NVIDIA
-setup, and no-sudo bootstrap in [docs/LINUX.md](docs/LINUX.md)):
+**Linux** (GStreamer ≥ 1.22 from the distro; the Wayland compositor is in
+[docs/LINUX.md](docs/LINUX.md) §8):
 
 ```bash
 sudo apt install cmake ninja-build g++ pkg-config libgstreamer1.0-dev \
   libgstreamer-plugins-base1.0-dev libgstreamer-plugins-bad1.0-dev \
-  libva-dev libdrm-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols
+  libdrm-dev libgbm-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols
 cmake --preset ci
 cmake --build --preset ci && ctest --preset ci
 ```
@@ -141,21 +91,6 @@ with a GPU, `ctest --preset hardware` runs the GPU tests as well, including the
 Windows scene-output check (`scene_output_rgba_nv12`, `scene_output_rgb10_nv12`).
 
 ## Run
-
-The original pipeline: start the decoder (it waits for the renderer on the pipe), then the renderer:
-
-```bash
-build/Release/vkdecoder.exe --url rtsp://camera:8554/stream
-```
-
-```bash
-build/Release/vkrenderer.exe
-```
-
-Options: `--pipe <name>` on both ends to run multiple instances;
-`--pool-size <2-8>` on the decoder (default 4);
-`--pacing latest|pts` on the renderer (default `latest` = lowest latency,
-`pts` = smooth clock-anchored playback).
 
 **Linux compositor mode (M13)**: `vkrenderer --wayland [socket]` turns the
 renderer into a minimal Wayland compositor — any Wayland client (GStreamer
@@ -237,21 +172,12 @@ pause, `-`/`=` speed, `B` backdrop, `1`-`9` remove/restore a stream from
 the scene (`0` all), `P` snapshot each window to `scene-w<N>.ppm`, `ESC`
 quit.
 
-Codecs: H.264 and H.265 (8-bit and 10-bit) verified via the D3D11 hardware
-decoders; 10-bit sources are shared as RGB10A2. AV1 should work on
-AV1-capable GPUs but is untested (no AV1-over-RTSP local loop test).
-
-Both processes are resilient: the decoder auto-reconnects to the RTSP source
-with backoff and serves renderer restarts; the renderer redials a restarted
-decoder and shows the last frame (with status in the title bar) during any
-outage.
-
 ### Latency
 
 The design is latest-frame-wins end to end: the pool is a recycling ring
 (depth adds drop-resistance headroom, **not** display latency), the renderer
-always adopts the newest decoded frame and skips stale ones, presentation
-uses MAILBOX when the driver offers it, and the RTSP receive path runs
+always adopts the newest frame and skips stale ones, presentation
+uses MAILBOX when the driver offers it, and the RTSP receiver runs
 with a 100 ms jitter cap (`rtspsrc latency=100`). Residual latency comes from the encoder
 (disable B-frames at the source) and one vsync of display timing. Details in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#5-latency-design).
@@ -266,14 +192,14 @@ mediamtx.exe
 ffmpeg -re -f lavfi -i testsrc2=size=1920x1080:rate=30 -c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -f rtsp rtsp://127.0.0.1:8554/test
 ```
 
-then `vkdecoder --url rtsp://127.0.0.1:8554/test` + `vkrenderer`.
+then the renderer and the RTSP receiver: `vkrenderer --serve` and
+`vkr_rtsp --url rtsp://127.0.0.1:8554/test` on Windows; `vkrenderer --wayland`
+and `WAYLAND_DISPLAY=vkrender-0 vkr_rtsp --url rtsp://127.0.0.1:8554/test` on
+Linux. More sources can be added at runtime ([docs/RTSP.md](docs/RTSP.md)).
 
 ## Debug switches (renderer, env vars)
 
-- `VKR_NO_VIDEO_DRAW=1` — import and sync but never sample (isolates sampling issues)
-- `VKR_NO_TIMELINE_WAIT=1` — skip the frameReady wait
 - `VKR_NO_EXTERNAL_BARRIER=1` — skip EXTERNAL queue-family barriers
-- `VKR_DEBUG_COPY_TEST=1` — one-shot copy-readback of the imported texture with byte dump
 
 Validation layers are enabled automatically in Debug builds when
 `VK_LAYER_KHRONOS_validation` is present on the system (e.g. LunarG SDK installed).
@@ -283,8 +209,8 @@ Validation layers are enabled automatically in Debug builds when
 ```
 renderer/   vkrenderer: Vulkan scene, FrameLink inputs/outputs, control API, Wayland compositor
 client/     receivers (Miracast, WebRTC/WHIP, RTSP), vkr_web console, vkr_appliance, client demo
-decoder/    vkdecoder: GStreamer RTSP + platform decode (original pipeline)
-common/     protocol + IPC for the original pipeline (named pipe / SEQPACKET UDS)
+decoder/    GStreamer → MediaCodec Surface decoder used by the Android decoder APK
+common/     shared-surface descriptor types and logging
 android/    renderer service app and receiver/decoder apps (see docs/ANDROID.md)
 sender/     Flutter WebRTC/WHIP sender
 installer/  Windows appliance installer
