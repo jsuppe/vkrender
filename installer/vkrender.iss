@@ -14,6 +14,21 @@
 #define BuildDir "..\build\Release"
 #define AirplayDir "..\..\vkrender-airplay\build\Release"
 
+; Optional payloads fail the build when missing instead of compiling an
+; installer that offers a component and then installs nothing for it.
+; Leave one out on purpose with /DNoWeb or /DNoAirplay: the component is then
+; not offered at all, and vkrender.ini turns it off.
+#ifndef NoWeb
+  #if !FileExists(AddBackslash(SourcePath) + "payload\webroot\index.html")
+    #error Web payload missing: installer\payload\webroot\index.html. Run scripts\build_web_payload.ps1 (needs Flutter), or compile with /DNoWeb to build without the web front door.
+  #endif
+#endif
+#ifndef NoAirplay
+  #if !FileExists(AddBackslash(SourcePath) + AirplayDir + "\vkr_airplay.exe")
+    #error AirPlay receiver missing: build vkrender-airplay beside this checkout (..\vkrender-airplay\build\Release\vkr_airplay.exe), or compile with /DNoAirplay to build without it.
+  #endif
+#endif
+
 [Setup]
 AppId={{7E4B1C92-3F5A-4E8D-9A21-6C0B7D2E1F44}
 AppName={#MyAppName}
@@ -59,7 +74,9 @@ Name: "webrtc"; Description: "WebRTC / WHIP receiver (Flutter sender, browsers, 
 ; default in the standard install types so nobody gets a receiver that cannot
 ; work; still selectable under "Custom". See docs/MIRACAST.md.
 Name: "miracast"; Description: "Miracast receiver (needs a Wi-Fi adapter that can RECEIVE Miracast - see Settings > Projecting to this PC)"; Types: custom
-Name: "airplay"; Description: "AirPlay receiver (Apple senders, GPLv3)"; Types: full receivers custom; Check: AirplayAvailable
+#ifndef NoAirplay
+Name: "airplay"; Description: "AirPlay receiver (Apple senders, GPLv3)"; Types: full receivers custom
+#endif
 ; M27: RTSP is the odd one out - it PULLS from cameras/encoders rather than
 ; waiting to be discovered, so it does nothing until URLs are configured in
 ; vkrender.ini (or POSTed to its control API). Installed with the receivers,
@@ -67,7 +84,9 @@ Name: "airplay"; Description: "AirPlay receiver (Apple senders, GPLv3)"; Types: 
 Name: "rtsp"; Description: "RTSP receiver (pull from IP cameras / encoders)"; Types: full receivers custom
 ; M41: the web front door - serves the browser sender app over https (screen
 ; share in browsers requires a secure context) and desktop-app downloads.
+#ifndef NoWeb
 Name: "web"; Description: "Web server (browser sender app + desktop-app downloads)"; Types: full receivers custom
+#endif
 ; The two camera components are the ONLY things here that need administrator,
 ; and for different reasons:
 ;   dshow - DllRegisterServer writes COM keys under HKCR (HKLM-backed);
@@ -89,13 +108,18 @@ Source: "{#BuildDir}\shaders\*"; DestDir: "{app}\shaders"; Components: core; Fla
 ; --- receivers ---
 Source: "{#BuildDir}\vkr_webrtc.exe"; DestDir: "{app}"; Components: webrtc; Flags: ignoreversion
 Source: "{#BuildDir}\vkr_miracast.exe"; DestDir: "{app}"; Components: miracast; Flags: ignoreversion
-Source: "{#AirplayDir}\vkr_airplay.exe"; DestDir: "{app}"; Components: airplay; Flags: ignoreversion skipifsourcedoesntexist
+#ifndef NoAirplay
+Source: "{#AirplayDir}\vkr_airplay.exe"; DestDir: "{app}"; Components: airplay; Flags: ignoreversion
+#endif
 Source: "{#BuildDir}\vkr_rtsp.exe"; DestDir: "{app}"; Components: rtsp; Flags: ignoreversion
 ; --- web front door (M41) ---
 ; The webroot payload (browser sender + downloads) is staged by
-; scripts\build_web_payload.ps1 before compiling this installer.
+; scripts\build_web_payload.ps1 before compiling this installer; vkr_web
+; refuses to start without it, so it is required (see NoWeb above).
+#ifndef NoWeb
 Source: "{#BuildDir}\vkr_web.exe"; DestDir: "{app}"; Components: web; Flags: ignoreversion
-Source: "payload\webroot\*"; DestDir: "{app}\webroot"; Components: web; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
+Source: "payload\webroot\*"; DestDir: "{app}\webroot"; Components: web; Flags: ignoreversion recursesubdirs
+#endif
 ; --- virtual camera ---
 ; framelink.dll is NOT optional: both vkrenderer.exe and framecam.exe link
 ; it, so it ships with the base install whatever components are chosen. It
@@ -149,18 +173,30 @@ begin
   Result := Chr(13) + Chr(10);
 end;
 
+// Components left out with /DNoWeb or /DNoAirplay do not exist, so they are
+// never queried by name.
+function AirplaySelected(): Boolean;
+begin
+#ifdef NoAirplay
+  Result := False;
+#else
+  Result := WizardIsComponentSelected('airplay');
+#endif
+end;
+
+function WebSelected(): Boolean;
+begin
+#ifdef NoWeb
+  Result := False;
+#else
+  Result := WizardIsComponentSelected('web');
+#endif
+end;
+
 // '1'/'0' for vkrender.ini (Pascal Script needs helpers declared first).
 function BoolToStr2(B: Boolean): String;
 begin
   if B then Result := '1' else Result := '0';
-end;
-
-// The AirPlay receiver ships from the separate GPLv3 repo; its [Files] entry
-// is skipifsourcedoesntexist, so offering the component is always safe - it
-// simply installs nothing when that build isn't present.
-function AirplayAvailable(): Boolean;
-begin
-  Result := True;
 end;
 
 // GStreamer runtime is required by the WebRTC and AirPlay receivers.
@@ -384,7 +420,7 @@ begin
   Result := True;
   if CurPageID = wpSelectComponents then
   begin
-    if (WizardIsComponentSelected('webrtc') or WizardIsComponentSelected('airplay'))
+    if (WizardIsComponentSelected('webrtc') or AirplaySelected())
        and (not GStreamerInstalled()) then
     begin
       if MsgBox('The GStreamer MSVC x86_64 runtime was not found.' + NL + NL +
@@ -452,7 +488,7 @@ begin
   SetIniString('appliance', 'webrtc_port', '8889', Ini);
   SetIniString('appliance', 'virtual_camera', BoolToStr2(VcamActive), Ini);
   SetIniString('appliance', 'vcam_mode', VcamMode, Ini);
-  SetIniString('appliance', 'airplay', BoolToStr2(WizardIsComponentSelected('airplay')), Ini);
+  SetIniString('appliance', 'airplay', BoolToStr2(AirplaySelected()), Ini);
   SetIniString('appliance', 'miracast', BoolToStr2(WizardIsComponentSelected('miracast')), Ini);
   // RTSP ships enabled-but-idle: installing the component is not the same as
   // wanting it running, because it only does anything once URLs exist. Set
@@ -461,7 +497,7 @@ begin
   SetIniString('appliance', 'rtsp_port', '8890', Ini);
   SetIniString('appliance', 'rtsp_urls', '', Ini);
   // M41: the web front door (browser sender + downloads).
-  SetIniString('appliance', 'web', BoolToStr2(WizardIsComponentSelected('web')), Ini);
+  SetIniString('appliance', 'web', BoolToStr2(WebSelected()), Ini);
   SetIniString('appliance', 'web_ports', '8080,8443s', Ini);
   // M42: the moderator console (https://host:8443/admin/). Empty pin =
   // console disabled; set one here or later in the ini to enable it.
