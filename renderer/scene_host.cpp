@@ -103,6 +103,7 @@ bool buildSwapchain(VkContext& vk, GLFWwindow* window, VkSurfaceKHR surface,
     if (caps.maxImageCount && imageCount > caps.maxImageCount) imageCount = caps.maxImageCount;
 
     VkSwapchainCreateInfoKHR sci{VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
+    sci.pNext = vk.swapchainPNext; // Windows: keep fullscreen windows composed
     sci.surface = surface;
     sci.minImageCount = imageCount;
     sci.imageFormat = chosen.format;
