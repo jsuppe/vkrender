@@ -53,7 +53,7 @@ Results: [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md) (2026-12-06).
 - [ ] Installer complete: renderer, receivers, framecam, vkrender-airplay, GStreamer runtime check. (Source-only release: the installer is built from source and checked, not published.)
 - [ ] Presentation layout and virtual-camera gating finished (M25).
 - [ ] Multi-display fullscreen and the display on/off controls tested on two or more real displays. **Needs a second monitor on the Windows test host.**
-- [ ] framecam: enforced FrameLink pin (`cmake/framelink-revision.txt`, as vkrender does).
+- [x] framecam: enforced FrameLink pin (`cmake/framelink-revision.txt`, as vkrender does). Done 2026-12-06 (framecam PR #2, merge `a6177548`): configure refuses another revision, local FrameLink edits or a protocol other than 6, and inside vkrender it checks that vkrender's FrameLink matches framecam's pin. Tested on Windows: standalone at `v1.0.0` builds; `v1.0.0~1` and a local edit are refused; inside vkrender both pins agree and everything builds.
 - [ ] Web front door: the installer must fail, not skip, when the web component is selected and `installer/payload/webroot` is missing (today the installed `vkr_web` cannot start). The payload build needs Flutter on the build host.
 - [ ] Linux and Android equivalents of the outputs that 1.0 advertises there (scene output; display outputs on Android), per R1.
 

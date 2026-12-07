@@ -39,7 +39,7 @@ Test hosts: the Windows RTX 5090 test host; the Linux test host (RTX 3090); a TC
 
 | Component | Status |
 |---|---|
-| framecam (virtual camera, sibling repo) | **Build-only**: `framecam.exe`, `softcam.dll`, `vkrender_vcam_source.dll` built from framecam `5dd1a7a`. Not run: registration needs elevation. framecam has no FrameLink pin (R2) |
+| framecam (virtual camera, sibling repo) | **Build-only**: `framecam.exe`, `softcam.dll`, `vkrender_vcam_source.dll` built from framecam `5dd1a7a`. Not run: registration needs elevation. framecam had no FrameLink pin at R1; since 2026-12-06 it pins `v1.0.0` and enforces it (framecam `a6177548`, R2) |
 | `vkr_appliance` launcher | **Build-only**. Always passes `--window` (R2) |
 | `vkr_web` (web front door, moderator console) | **Failed**: exits at startup because `webroot` is missing. The webroot is built by `scripts/build_web_payload.ps1` from the Flutter sender, and the test host has no Flutter |
 | Installer (Inno Setup) | **Tested** compile: `vkrender-setup-0.28.0.exe` (3.0 MB), not published. It silently omits the web payload (`skipifsourcedoesntexist`), so the installed `vkr_web` would fail like the row above |
