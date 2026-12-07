@@ -151,6 +151,7 @@ add_executable(vkrenderer
     renderer/background_pass.cpp
     renderer/nv12_output.cpp
     renderer/portable_output.cpp
+    renderer/scene_preview.cpp
     renderer/portable_input.cpp
     renderer/dump_util.cpp
     renderer/scene_host.cpp
