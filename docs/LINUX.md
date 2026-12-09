@@ -272,9 +272,9 @@ Expected log lines proving the zero-copy path:
 
 | Item | Where | Status |
 |---|---|---|
-| Build (all targets) | Ubuntu 24.04 x86_64 (melchior), GitHub Actions ubuntu-latest | ✅ builds clean |
-| `vkr_ipc_test` (UDS framing, SCM_RIGHTS fd passing, peer pid, disconnect) | melchior + CI | ✅ passes |
-| **Full pipeline: RTSP → NVDEC (nvidia-vaapi-driver) → dma-buf export (block-linear modifier 0x300000000606014, 2 objects) → planar R8/R8G8 Vulkan import → headless render → frame dump** | melchior: RTX 3090, driver 580.173.02, Ubuntu 24.04, H.264 1080p30 | ✅ **verified 2026-08-03** — 60 frames, pixel-correct test pattern, 3 decode surfaces cycling zero-copy, 1 warm-up drop |
+| Build (all targets) | Ubuntu 24.04 x86_64 (<linux-host>), GitHub Actions ubuntu-latest | ✅ builds clean |
+| `vkr_ipc_test` (UDS framing, SCM_RIGHTS fd passing, peer pid, disconnect) | <linux-host> + CI | ✅ passes |
+| **Full pipeline: RTSP → NVDEC (nvidia-vaapi-driver) → dma-buf export (block-linear modifier 0x300000000606014, 2 objects) → planar R8/R8G8 Vulkan import → headless render → frame dump** | <linux-host>: RTX 3090, driver 580.173.02, Ubuntu 24.04, H.264 1080p30 | ✅ **verified 2026-08-03** — 60 frames, pixel-correct test pattern, 3 decode surfaces cycling zero-copy, 1 warm-up drop |
 | Combined-mode NV12 import (`VkSamplerYcbcrConversion`) | — | implemented; needs Intel iHD or AMD radeonsi hardware to exercise (§5 procedure applies verbatim) |
 | Windowed renderer on X11/Wayland | — | code path identical to the Windows GLFW loop; needs a desktop session to exercise |
 | Explicit GPU-side sync (sync_file) | — | not implemented; producer-side `vaSyncSurface` in use (see §1) |
@@ -321,7 +321,7 @@ compiled by `wayland-scanner` at build time (`libwayland-dev` required; the
 test client `vkr_wl_dmabuf_client` additionally uses `/dev/udmabuf` to
 exercise the dmabuf protocol without a VAAPI driver).
 
-Verified on melchior (headless over SSH): single + three simultaneous
+Verified on <linux-host> (headless over SSH): single + three simultaneous
 `videotestsrc ! waylandsink` clients, and full RTSP -> `decodebin3` ->
 `waylandsink` at exact 30 fps (150 adoptions / 5 s), PPM dumps
 pixel-correct.

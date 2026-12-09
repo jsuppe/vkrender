@@ -177,7 +177,7 @@ Replacing FFmpeg with GStreamer end-to-end (motivation: team familiarity).
       `memory:VAMemory`, per-buffer `VASurfaceID` via gstreamer-va-1.0 +
       the M6-verified dma-buf export. Zero-copy negotiates on Mesa/iHD
       (Intel/AMD); the NVIDIA shim only offers sysmem caps (decode proven on
-      melchior, zero-copy needs Intel/AMD hardware). Hardware-agnostic
+      <linux-host>, zero-copy needs Intel/AMD hardware). Hardware-agnostic
       fallback for VMs tracked in [#8](https://github.com/jsuppe/vkrender/issues/8).
 - [x] **Windows**: `rtspsrc → decodebin3 → d3d11 decoders` on our own D3D11
       device (GstContext sharing), appsink `memory:D3D11Memory` (NV12/P010),
@@ -299,7 +299,7 @@ WAYLAND_DISPLAY=vkrender-0 gst-launch-1.0 rtspsrc location=rtsp://... ! decodebi
   rate.
 - Same scene as Android: streams land on the two-cube vaporwave scene
   (side-by-side in landscape), up to 12.
-- **Verified on melchior** (RTX 3090, headless over SSH): stock
+- **Verified on <linux-host>** (RTX 3090, headless over SSH): stock
   `videotestsrc ! waylandsink`, three simultaneous clients, and full
   RTSP → `decodebin3` → `waylandsink` at exact 30 fps. The udmabuf test
   client ([test/wayland_dmabuf_client.c](test/wayland_dmabuf_client.c))
@@ -399,7 +399,7 @@ WAYLAND_DISPLAY=vkrender-0 uxplay -n vkrender -nh -vs waylandsink
 - New `--headless -1`: endless headless service mode (SSH-only receiver
   boxes) with periodic scene dumps via `VKR_SNAPSHOT_SECONDS` →
   `scene-headless.ppm`.
-- Verified on melchior: uxplay attaches to the compositor and the machine
+- Verified on <linux-host>: uxplay attaches to the compositor and the machine
   advertises `vkrender` on `_airplay._tcp`/`_raop._tcp` (confirmed by raw
   mDNS query; avahi running). Apple senders on the LAN list it under
   Screen Mirroring; the mirror lands as a scene stream (shm path on the
@@ -585,7 +585,7 @@ instead:
   and their slots rejoinable.**
 - **Linux (verified)**: same `whip_room` core, branches ending in
   `waylandsink` — each presenter's sink opens its own compositor connection,
-  so each is its own scene stream. **Measured on melchior: 4 concurrent
+  so each is its own scene stream. **Measured on <linux-host>: 4 concurrent
   presenters, 600 adoptions/5s (4×30fps exactly), distinct patterns on the
   cube faces in the headless snapshot.**
 - **Android (verified on the TCL tablet)**: same `whip_room` core (the
@@ -723,10 +723,10 @@ Marry the system to a self-hosted SFU for internet reach, rooms, and auth.
 Decisions sketched (2026-08-05): **LiveKit** (Apache-2.0, built-in TURN,
 first-class Flutter SDK); receiver subscribes via `livekitwebrtcsrc` from
 gst-plugins-rs — the same source-element-swap pattern as M20 (verified: our
-melchior plugin build has `whepclientsrc`/`whepserversink` but needs a
+<linux-host> plugin build has `whepclientsrc`/`whepserversink` but needs a
 rebuild with `--features livekit` for the LiveKit elements). Sender adopts
 the `livekit_client` Flutter SDK (rooms/presence) in place of raw WHIP.
-Plan: dev server on melchior → receiver subscribe → sender SDK → token
+Plan: dev server on <linux-host> → receiver subscribe → sender SDK → token
 service + TURN/TLS hardening. Parked until the point-to-point room (M22) is
 done.
 

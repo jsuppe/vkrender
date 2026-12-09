@@ -1,3 +1,7 @@
+# machine-local settings (tools/setup_local_env.py)
+local.env
+__pycache__/
+
 build/
 out/
 .vs/

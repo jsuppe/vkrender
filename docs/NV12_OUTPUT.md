@@ -89,8 +89,8 @@ for each format:
 ./test/nv12_service.ps1 -RendererBuild ./build -FrameLinkBuild ../framelink/build -Format BGRA
 ```
 
-Qualification host: `jonsu@caspar`, NVIDIA RTX 5090, VS2022 x64 Release.
-The isolated checkout/build is `C:\Users\jonsu\dev\vkrender-nv12-20261029`.
+Qualification host: `<win-user>@<win-host>`, NVIDIA RTX 5090, VS2022 x64 Release.
+The isolated checkout/build is `<win-home>\dev\vkrender-nv12-20261029`.
 These are correctness/integration tests, not a frame-rate benchmark. The Linux
 Wayland frontend does not gain a new scene-output channel in this change.
 

@@ -1,5 +1,5 @@
 import pathlib,csv,json,collections,re
-p=pathlib.Path('C:/Users/jonsu/dev/m5-present-etw-baseline.csv');tids=set();out=[];stack=[];headers=[];stacks=collections.defaultdict(list);switches=[];ready=[];lastout={}
+p=pathlib.Path('<win-home>/dev/m5-present-etw-baseline.csv');tids=set();out=[];stack=[];headers=[];stacks=collections.defaultdict(list);switches=[];ready=[];lastout={}
 for row in csv.reader(p.open(errors='replace'),skipinitialspace=True):
  if not row:continue
  row=[x.strip() for x in row];op=row[0]
@@ -23,7 +23,7 @@ for row in csv.reader(p.open(errors='replace'),skipinitialspace=True):
  except:continue
  if tid in tids:stacks[(tm,tid)].append(row[5])
 result={'headers':headers,'names':out,'switches':switches,'ready':ready,'stacks':[[tm,tid,s] for (tm,tid),s in stacks.items()]}
-pathlib.Path('C:/Users/jonsu/dev/m5-present-etw-baseline-target.json').write_text(json.dumps(result))
+pathlib.Path('<win-home>/dev/m5-present-etw-baseline-target.json').write_text(json.dumps(result))
 print('names',out);print('tids',sorted(tids));print('headers',headers[:6]);print('switches',len(switches),'stacks',len(stacks))
 for r in switches:
  tm=int(r[1]);new=int(r[3]);old=int(r[9]);reason=r[13];state=r[12]

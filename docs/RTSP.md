@@ -171,7 +171,7 @@ every pipeline mutation happens in `rtsp_room_poll()` on the main thread.
 | Android | **Builds** (arm64-v8a + x86_64, APK links clean) — not yet device-verified |
 
 The Linux run is the most realistic test of the three, because the source was
-on a different machine: melchior (Ubuntu, GStreamer 1.24.2) pulling from
+on a different machine: <linux-host> (Ubuntu, GStreamer 1.24.2) pulling from
 mediamtx on CASPAR across the LAN, with `VKR_RTSP_SINK=fakesink` standing in
 for the compositor on a headless box.
 
