@@ -2,7 +2,7 @@
 
 Renderer source `5543540`; FrameLink playback source `a007e56`.
 Host Caspar / NVIDIA RTX 5090 / MSVC 19.44 / GStreamer 1.28.0.
-Isolated source/build `C:/Users/jonsu/dev/vkrender-m4-20261030` and
+Isolated source/build `<win-home>/dev/vkrender-m4-20261030` and
 `framelink-m4-20261030`. Existing interactive demo was not replaced.
 
 Passed:

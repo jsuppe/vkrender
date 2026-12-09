@@ -1,4 +1,4 @@
-$d='C:/Users/jonsu/dev';$r="$d/vkrender-m5-final-validation/build-final"
+$d='<win-home>/dev';$r="$d/vkrender-m5-final-validation/build-final"
 $env:PATH="$r/Release;C:/Program Files/gstreamer/1.0/msvc_x86_64/bin;"+$env:PATH
 $n='m5-present-power-default';$state="$d/$n-power.jsonl";$stop="$d/$n-observer-stop"
 $observer=Start-Process python -ArgumentList @("$d/m5-power-observer.py",$state,'480',$stop) -PassThru -RedirectStandardError "$d/$n-observer.err"

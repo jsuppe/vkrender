@@ -112,7 +112,7 @@ service's own D3D11 device, which existed only to allocate those rings.
 pre-creates `vkr-0.in.0 .. .in.11` beside the Wayland socket, and both Linux
 receivers write into them through one shared sink (`client/fl_sink_posix.h`) -
 the Wayland socket stays as the front door for arbitrary Wayland clients.
-Measured on melchior: two RTSP cameras (1280x720 + 480x640) and three WHIP
+Measured on <linux-host>: two RTSP cameras (1280x720 + 480x640) and three WHIP
 presenters simultaneously, five slots, 740 adoptions/5s, zero drops anywhere.
 Hop avg ~8.3 ms / max ~16.3 ms - dominated by the headless loop's 16 ms sleep
 (adoption granularity), not the transport.

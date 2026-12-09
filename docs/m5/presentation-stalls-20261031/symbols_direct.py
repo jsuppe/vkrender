@@ -17,15 +17,15 @@ print('bases',bases,flush=True)
 d=c.WinDLL(kit+'/dbghelp.dll',use_last_error=True)
 d.SymSetOptions(0x00000004|0x00000002|0x00000200|0x00080000)
 d.SymInitializeW.argtypes=[w.HANDLE,w.LPCWSTR,w.BOOL];d.SymInitializeW.restype=w.BOOL
-if not d.SymInitializeW(h,'C:/Users/jonsu/dev/m5-symbol-cache',False):raise c.WinError(c.get_last_error())
+if not d.SymInitializeW(h,'<win-home>/dev/m5-symbol-cache',False):raise c.WinError(c.get_last_error())
 d.SymLoadModuleExW.argtypes=[w.HANDLE,w.HANDLE,w.LPCWSTR,w.LPCWSTR,c.c_ulonglong,w.DWORD,c.c_void_p,w.DWORD];d.SymLoadModuleExW.restype=c.c_ulonglong
 class SYMBOL(c.Structure):_fields_=[('SizeOfStruct',w.ULONG),('TypeIndex',w.ULONG),('Reserved',c.c_ulonglong*2),('Index',w.ULONG),('Size',w.ULONG),('ModBase',c.c_ulonglong),('Flags',w.ULONG),('Value',c.c_ulonglong),('Address',c.c_ulonglong),('Register',w.ULONG),('Scope',w.ULONG),('Tag',w.ULONG),('NameLen',w.ULONG),('MaxNameLen',w.ULONG),('Name',c.c_char*1024)]
 d.SymFromAddr.argtypes=[w.HANDLE,c.c_ulonglong,c.POINTER(c.c_ulonglong),c.POINTER(SYMBOL)];d.SymFromAddr.restype=w.BOOL
-rows=json.load(open('C:/Users/jonsu/dev/m5-present-readier.json'));out=[]
+rows=json.load(open('<win-home>/dev/m5-present-readier.json'));out=[]
 for name in ['win32kfull.sys','win32kbase.sys','dxgkrnl.sys','dxgmms2.sys']:
- base=bases[name];path=str(next(f for f in pathlib.Path('C:/Users/jonsu/dev/m5-symbol-cache').rglob(name.replace('.sys','.pdb')) if f.is_file()))
+ base=bases[name];path=str(next(f for f in pathlib.Path('<win-home>/dev/m5-symbol-cache').rglob(name.replace('.sys','.pdb')) if f.is_file()))
  print('load',name,d.SymLoadModuleExW(h,None,path,None,base,0x1000000,None,0),flush=True)
  for addr in dict.fromkeys(int(r[4],16) for r in rows if r[5].startswith(name+'!')):
   sym=SYMBOL();sym.SizeOfStruct=88;sym.MaxNameLen=1024;disp=c.c_ulonglong()
   ok=d.SymFromAddr(h,addr,c.byref(disp),c.byref(sym));v=dict(module=name,address=hex(addr),symbol=sym.Name.decode(errors='replace') if ok else None,displacement=disp.value,error=0 if ok else c.get_last_error());out.append(v);print(v,flush=True)
-open('C:/Users/jonsu/dev/m5-present-readier-symbols.json','w').write(json.dumps(out,indent=2))
+open('<win-home>/dev/m5-present-readier-symbols.json','w').write(json.dumps(out,indent=2))

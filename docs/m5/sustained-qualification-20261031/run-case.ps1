@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-$d='C:/Users/jonsu/dev';$r="$d/vkrender-m5-final-validation/build-final"
+$d='<win-home>/dev';$r="$d/vkrender-m5-final-validation/build-final"
 $o="$d/m5-sustained-BGRA-on"
 New-Item -ItemType Directory -Path $o -Force | Out-Null
 $env:PATH="$r/Release;C:/Program Files/gstreamer/1.0/msvc_x86_64/bin;"+$env:PATH

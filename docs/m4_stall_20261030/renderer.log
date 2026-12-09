@@ -1,10 +1,10 @@
 [INF] renderer: headless without a window system - display outputs unavailable
 [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
 [Vulkan Loader] LAYER:             In following locations:
-[Vulkan Loader] LAYER:                /home/melchior/.config/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.config/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/xdg/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/vulkan/implicit_layer.d
-[Vulkan Loader] LAYER:                /home/melchior/.local/share/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/gnome/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d
@@ -15,10 +15,10 @@
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d/VkLayer_MESA_device_select.json
 [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
 [Vulkan Loader] LAYER:             In following locations:
-[Vulkan Loader] LAYER:                /home/melchior/.config/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.config/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/xdg/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/vulkan/implicit_layer.d
-[Vulkan Loader] LAYER:                /home/melchior/.local/share/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/gnome/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d
@@ -29,10 +29,10 @@
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d/VkLayer_MESA_device_select.json
 [Vulkan Loader] LAYER:          Searching for explicit layer manifest files
 [Vulkan Loader] LAYER:             In following locations:
-[Vulkan Loader] LAYER:                /home/melchior/.config/vulkan/explicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.config/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /etc/xdg/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /etc/vulkan/explicit_layer.d
-[Vulkan Loader] LAYER:                /home/melchior/.local/share/vulkan/explicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.local/share/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/gnome/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /usr/local/share/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/vulkan/explicit_layer.d
@@ -51,10 +51,10 @@
 [Vulkan Loader] LAYER:                /usr/share/vulkan/explicit_layer.d/VkLayer_khronos_profiles.json
 [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
 [Vulkan Loader] LAYER:             In following locations:
-[Vulkan Loader] LAYER:                /home/melchior/.config/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.config/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/xdg/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/vulkan/implicit_layer.d
-[Vulkan Loader] LAYER:                /home/melchior/.local/share/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/gnome/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d
@@ -65,10 +65,10 @@
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d/VkLayer_MESA_device_select.json
 [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
 [Vulkan Loader] LAYER:             In following locations:
-[Vulkan Loader] LAYER:                /home/melchior/.config/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.config/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/xdg/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/vulkan/implicit_layer.d
-[Vulkan Loader] LAYER:                /home/melchior/.local/share/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/gnome/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d
@@ -79,10 +79,10 @@
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d/VkLayer_MESA_device_select.json
 [Vulkan Loader] LAYER:          Searching for explicit layer manifest files
 [Vulkan Loader] LAYER:             In following locations:
-[Vulkan Loader] LAYER:                /home/melchior/.config/vulkan/explicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.config/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /etc/xdg/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /etc/vulkan/explicit_layer.d
-[Vulkan Loader] LAYER:                /home/melchior/.local/share/vulkan/explicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.local/share/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/gnome/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /usr/local/share/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/vulkan/explicit_layer.d
@@ -102,10 +102,10 @@
 [INF] renderer: validation layer enabled
 [Vulkan Loader] LAYER:          Searching for implicit layer manifest files
 [Vulkan Loader] LAYER:             In following locations:
-[Vulkan Loader] LAYER:                /home/melchior/.config/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.config/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/xdg/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /etc/vulkan/implicit_layer.d
-[Vulkan Loader] LAYER:                /home/melchior/.local/share/vulkan/implicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/gnome/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/local/share/vulkan/implicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d
@@ -116,10 +116,10 @@
 [Vulkan Loader] LAYER:                /usr/share/vulkan/implicit_layer.d/VkLayer_MESA_device_select.json
 [Vulkan Loader] LAYER:          Searching for explicit layer manifest files
 [Vulkan Loader] LAYER:             In following locations:
-[Vulkan Loader] LAYER:                /home/melchior/.config/vulkan/explicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.config/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /etc/xdg/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /etc/vulkan/explicit_layer.d
-[Vulkan Loader] LAYER:                /home/melchior/.local/share/vulkan/explicit_layer.d
+[Vulkan Loader] LAYER:                <linux-home>/.local/share/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/gnome/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /usr/local/share/vulkan/explicit_layer.d
 [Vulkan Loader] LAYER:                /usr/share/vulkan/explicit_layer.d

@@ -1,5 +1,5 @@
 $ErrorActionPreference='Stop'
-$d='C:/Users/jonsu/dev'
+$d='<win-home>/dev'
 $b="$d/framelink-m5-final-validation/build-finite/Release"
 $o="$d/m5-sustained-regression"
 New-Item -ItemType Directory -Path $o -Force | Out-Null

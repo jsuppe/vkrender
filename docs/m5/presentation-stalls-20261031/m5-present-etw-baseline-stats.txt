@@ -12,7 +12,7 @@ Total # Lost Events  : 0
 
 Number of Traces     : 1
 
-Trace name: C:/Users/jonsu/dev/m5-present-etw-baseline.etl
+Trace name: <win-home>/dev/m5-present-etw-baseline.etl
     Log file mode        : Sequential Secure SystemLogger
     Pointer size         : 8 (64bit)
     Start time (UTC)     : 2026/10/31:14:28:11.0763455

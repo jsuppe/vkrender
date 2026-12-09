@@ -1,4 +1,4 @@
-$d='C:/Users/jonsu/dev';$r="$d/vkrender-m5-final-validation/build-final";$n='m5-power-fixed-gates'
+$d='<win-home>/dev';$r="$d/vkrender-m5-final-validation/build-final";$n='m5-power-fixed-gates'
 $env:PATH="$r/Release;C:/Program Files/gstreamer/1.0/msvc_x86_64/bin;"+$env:PATH
 $env:VKR_TRACE_EVENTS='262144';$env:FRAMELINK_TRACE_EVENTS='262144';$env:FRAMELINK_GST_TRACE_EVENTS='262144'
 $env:VK_LAYER_PATH="$d/vulkan-validation-local/Bin";$env:VKR_VALIDATION='1'

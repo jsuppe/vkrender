@@ -43,6 +43,13 @@ jobs:
           path: deps/framelink
           persist-credentials: false
 
+      # Cheap and platform-independent, so it runs once and before the build:
+      # a machine-local home directory, user or host name in tracked content is
+      # a policy failure, not a build failure. See docs/LOCAL_ENV.md.
+      - name: No machine-local identity in tracked files
+        if: runner.os == 'Linux'
+        run: python3 tools/check_local_identity.py
+
       # ---- platform-specific: dependencies and compiler environment ----------
       - name: Install dependencies (Linux)
         if: runner.os == 'Linux'
